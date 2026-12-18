@@ -43,6 +43,7 @@ from .store import (
     RoomsError,
     filter_and_sort_inbox,
     invite_error_text,
+    iso,
     person_label,
     safe_next,
 )
@@ -423,27 +424,30 @@ LANDING_STEPS = (
 
 # The signed-in room inbox at /rooms. Works with or without JS; modals open with :target.
 DASH_CSS = """
-body.dash .top,body.dash main{max-width:1040px}
-body.dash .top{padding:20px 32px 8px}
-body.dash main{padding:8px 32px 56px}
+body.dash .top,body.dash main{max-width:900px}
+body.dash .top{padding:20px 32px 10px}
+body.dash main{padding:6px 32px 64px}
 body.dash .top nav{gap:18px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.dash-sm{font-size:.9rem;color:var(--muted)}
+.dash-sm{font-size:.88rem;color:var(--muted);transition:color .12s}
+.dash-sm:hover{color:var(--ink)}
 button.link.dash-sm{font-weight:400}
-.dash-who{display:flex;gap:8px;align-items:center;font-weight:600}
-.dash-connect-btn{display:inline-flex;gap:7px;align-items:center;border:1.5px solid var(--ink);border-radius:99px;
-padding:6px 14px;font-weight:600;font-size:.88rem;background:var(--paper);text-decoration:none!important}
-.dash-connect-btn:hover{background:var(--soft)}
-.dash-head{margin:20px 0 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.dash-who{display:flex;gap:8px;align-items:center;font-weight:600;font-size:.88rem}
+.dash-who .av{width:26px;height:26px;font-size:.62rem;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+.dash-connect-btn{display:inline-flex;gap:7px;align-items:center;border:1px solid var(--line);border-radius:99px;
+padding:5px 13px;font-weight:600;font-size:.85rem;background:var(--paper);color:var(--ink);text-decoration:none!important;
+transition:border-color .12s,background .12s}
+.dash-connect-btn:hover{border-color:var(--ink);background:var(--soft)}
+.dash-head{margin:16px 0 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
 .dash-head-title{min-width:0}
-.dash-head h1{font-size:2.4rem;letter-spacing:-.04em;line-height:1.05;margin:2px 0 0;font-weight:800;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.dash-count{font:700 1.65rem/1 Caveat,"Segoe Script",cursive;color:var(--muted);letter-spacing:0}
-.dash-create-btn{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:.95rem;
-background:var(--ink);color:var(--on-ink);border:2px solid var(--ink);border-radius:10px;
-padding:9px 18px;text-decoration:none;box-shadow:3px 3px 0 var(--pkd);transition:transform .12s,box-shadow .12s;flex:none}
-.dash-create-btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--pkd)}
-.dash-create-btn .pl{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;
-background:var(--yl);color:#111;font-size:1rem;line-height:1;font-weight:800}
+.dash-head .hw{font-size:1.25rem;color:var(--muted);display:block}
+.dash-head h1{font-size:2.15rem;letter-spacing:-.04em;line-height:1.08;margin:2px 0 0;font-weight:800;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.dash-count{font:700 1.55rem/1 Caveat,"Segoe Script",cursive;color:var(--muted);letter-spacing:0}
+.dash-create-btn{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:.9rem;
+background:var(--ink);color:var(--on-ink);border:1.5px solid var(--ink);border-radius:99px;
+padding:8px 17px;text-decoration:none;transition:opacity .12s,transform .12s;flex:none}
+.dash-create-btn:hover{opacity:.88}
+.dash-create-btn .pl{display:inline-block;color:var(--pk);font-size:1.15rem;line-height:1;font-weight:700;margin-top:-1px}
 .inbox-bar{display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
 .inbox-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .inbox-search{position:relative;flex:1 1 240px;min-width:0}
@@ -557,19 +561,192 @@ border-radius:12px;padding:18px 20px;box-shadow:6px 6px 0 var(--ink)}
 .dash-connect{max-width:620px}
 .dash-connect .dash-x{position:absolute;top:18px;right:20px}
 .dash-connect .card{border:0;padding:0;margin:0}
-@media (hover:none){.inbox-pin{opacity:.8}}
+.home-tabs{display:flex;gap:22px;margin:0 0 18px;border-bottom:1px solid var(--line)}
+.home-tabs a{display:inline-flex;align-items:center;gap:7px;padding:8px 2px 10px;margin-bottom:-1px;font-weight:600;
+font-size:.93rem;color:var(--muted);border:0;border-bottom:2px solid transparent;border-radius:0;text-decoration:none;
+transition:color .12s,border-color .12s}
+.home-tabs a:hover{color:var(--ink);background:transparent;opacity:1}
+.home-tabs a:focus-visible{outline:2px solid var(--pkd);outline-offset:2px;border-radius:4px}
+.home-tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--pkd)}
+.home-tabs .ct{font-size:.75rem;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--soft);color:var(--muted);
+font-variant-numeric:tabular-nums}
+.home-search{position:relative;display:flex;gap:4px;align-items:center;margin:0 0 22px;background:var(--paper);
+border:1px solid var(--line);border-radius:10px;padding:3px 4px 3px 0;transition:border-color .14s,box-shadow .14s}
+.home-search:focus-within{border-color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--pk) 45%,transparent)}
+.home-search .inbox-search{flex:1 1 auto;min-width:0}
+.home-search .inbox-search svg{left:13px;width:15px;height:15px;opacity:.7}
+.home-search .inbox-search input{height:36px;padding:0 8px 0 36px;border:0;border-radius:8px;background:transparent;
+box-shadow:none;font-size:.92rem}
+.home-search .inbox-search input:focus{outline:0}
+.home-search-tools{display:flex;align-items:center;gap:2px;flex:none;padding-left:4px;border-left:1px solid var(--line)}
+.home-pop-wrap{position:relative;display:inline-flex;align-items:center}
+.home-tool-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+min-width:34px;height:32px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--muted);
+font-size:.78rem;font-weight:600;cursor:pointer;transition:background .12s,color .12s}
+.home-tool-btn:hover,.home-tool-btn[aria-expanded="true"]{background:var(--soft);color:var(--ink);opacity:1}
+.home-tool-btn.is-active{background:color-mix(in srgb,var(--pk) 42%,var(--paper));color:#6e1650}
+.home-tool-btn.is-active:hover{background:color-mix(in srgb,var(--pk) 56%,var(--paper));color:#6e1650}
+.home-tool-val{max-width:7.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-tool-val:empty{display:none}
+.home-tool-dot{display:none;position:absolute;top:9px;right:8px;width:6px;height:6px;border-radius:50%;background:var(--pkd)}
+.home-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:228px;background:var(--paper);
+border:1px solid var(--line);border-radius:11px;padding:6px;
+box-shadow:0 10px 28px rgba(17,17,17,.12),0 1px 3px rgba(17,17,17,.06)}
+.home-pop[hidden]{display:none}
+.home-pop-head{display:flex;justify-content:space-between;align-items:center;padding:4px 8px 6px;
+font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.home-pop-reset{border:0;background:transparent;padding:2px 4px;font-size:.72rem;font-weight:600;color:var(--pkd);
+text-transform:none;letter-spacing:0;cursor:pointer;min-height:0}
+.home-pop-reset:hover{text-decoration:underline;opacity:1}
+.home-pop-reset[hidden]{display:none}
+.home-pop-list{display:flex;flex-direction:column;gap:1px}
+.home-opt{position:relative;display:flex;align-items:center;gap:8px;padding:7px 9px;margin:0;border-radius:7px;
+font-size:.86rem;font-weight:500;color:var(--ink);cursor:pointer;transition:background .1s}
+.home-opt:hover{background:var(--soft)}
+.home-opt input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.home-opt::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid var(--line);flex:none;
+transition:border-color .1s,background .1s}
+.home-opt:has(input:checked){background:color-mix(in srgb,var(--pk) 24%,var(--paper));font-weight:600}
+.home-opt:has(input:checked)::before{border-color:var(--pkd);background:var(--pkd)}
+.home-opt:has(input:focus-visible){outline:2px solid var(--pkd);outline-offset:-2px}
+.home-opt-label{flex:1;min-width:0}
+.home-opt-ct{font-size:.74rem;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.home-pop-foot{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.home-pop-go{width:100%;border:0;border-radius:7px;background:var(--ink);color:var(--on-ink);padding:7px 10px;
+font-size:.8rem;font-weight:600;text-align:center;cursor:pointer;min-height:0}
+.home-search-go{border:0;border-radius:7px;background:transparent;color:var(--muted);padding:0 11px;font-size:.82rem;
+font-weight:600;height:32px;min-height:0;transition:background .12s,color .12s}
+.home-search-go:hover{background:var(--soft);color:var(--ink);opacity:1}
+.home-search.has-criteria .home-search-go{background:var(--ink);color:var(--on-ink)}
+.home-search.has-criteria .home-search-go:hover{opacity:.88}
+.home-sec{margin:26px 0 0}
+.home-sec.is-empty{margin-top:14px}
+#home-needs{margin-top:4px}
+.home-head{position:relative;display:flex;align-items:center;gap:2px;margin:0}
+.home-h{margin:0;font-size:.74rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);line-height:1.2}
+.home-toggle{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 0;margin:0;border:0;border-radius:6px;
+background:transparent;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;min-height:0}
+.home-toggle:hover{color:var(--ink);opacity:1}
+.home-chev{display:inline-flex;align-items:center;color:var(--muted);opacity:.7;transition:transform .15s ease,opacity .15s}
+.home-toggle[aria-expanded="true"] .home-chev{transform:rotate(90deg);opacity:.95}
+.home-h .ct{font-size:.74rem;font-weight:600;padding:0;border-radius:0;background:transparent;color:var(--muted);
+letter-spacing:0;font-variant-numeric:tabular-nums}
+.home-sec.is-empty .home-h .ct{opacity:.65}
+#home-needs:not(.is-empty) .home-h{color:var(--ink)}
+#home-needs:not(.is-empty) .home-h .ct{padding:1px 7px;border-radius:99px;background:var(--pk);color:#111;font-weight:700}
+.home-info{display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:99px;
+background:transparent;color:var(--muted);opacity:.5;cursor:pointer;min-height:0;transition:opacity .12s,background .12s,color .12s}
+.home-info:hover,.home-info:focus-visible,.home-head.tip-open .home-info{opacity:1;background:var(--soft);color:var(--ink)}
+.home-tip{position:absolute;left:0;bottom:calc(100% + 7px);z-index:25;width:max-content;max-width:min(300px,calc(100vw - 32px));
+padding:7px 11px;border-radius:8px;background:var(--ink);color:var(--on-ink);
+font:400 .78rem/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none;
+box-shadow:0 6px 20px rgba(17,17,17,.16);pointer-events:none;opacity:0;transform:translateY(2px);visibility:hidden;
+transition:opacity .12s ease,transform .12s ease,visibility 0s linear .12s}
+@media (hover:hover){.home-head:not(.tip-dismissed):hover .home-tip{opacity:1;transform:none;visibility:visible;
+transition:opacity .12s ease,transform .12s ease}}
+.home-head:not(.tip-dismissed):has(:focus-visible) .home-tip,.home-head.tip-open .home-tip{opacity:1;transform:none;
+visibility:visible;transition:opacity .12s ease,transform .12s ease}
+.home-head.tip-open .home-tip{pointer-events:auto}
+.home-body{margin-top:8px}
+.home-body[hidden]{display:none}
+.home-hint{margin:-3px 0 10px;font-size:.82rem;color:var(--muted);opacity:.88}
+.inbox-items.home-list[data-view="list"]{background:var(--paper);border:1px solid var(--line);border-radius:12px;
+box-shadow:0 1px 2px rgba(17,17,17,.03);overflow:hidden}
+.inbox-items.home-list[data-view="list"] .inbox-row{border-bottom:1px solid color-mix(in srgb,var(--line) 75%,transparent)}
+.inbox-items.home-list[data-view="list"] .inbox-row:last-child{border-bottom:0}
+.inbox-items.home-list[data-view="list"] .inbox-row.is-unread{box-shadow:none}
+.inbox-items.home-list[data-view="list"] .inbox-row:hover{background:color-mix(in srgb,var(--soft) 68%,var(--paper))}
+.inbox-items.home-list[data-view="list"] .inbox-link{padding:13px 16px 13px 6px;gap:16px}
+.inbox-items.home-list[data-view="list"] .inbox-link:focus-visible{outline:2px solid var(--pkd);outline-offset:-2px;border-radius:6px}
+.inbox-items.home-list[data-view="list"] .inbox-name{font-size:.95rem;font-weight:600;letter-spacing:-.01em}
+.inbox-items.home-list[data-view="list"] .inbox-row.is-unread .inbox-name{font-weight:700}
+.inbox-items.home-list[data-view="list"] .inbox-preview{margin-top:3px;font-size:.86rem;line-height:1.45;color:var(--muted)}
+.inbox-items.home-list[data-view="list"] .inbox-row.is-unread .inbox-preview{color:var(--muted)}
+.inbox-items.home-list[data-view="list"] .inbox-author{display:inline-block;max-width:10em;overflow:hidden;
+text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-weight:600;color:var(--ink)}
+.inbox-items.home-list[data-view="list"] .inbox-pin{opacity:.3;border-color:transparent}
+.inbox-items.home-list[data-view="list"] .inbox-row:hover .inbox-pin,
+.inbox-items.home-list[data-view="list"] .inbox-pin:focus-visible,
+.inbox-items.home-list[data-view="list"] .inbox-row.is-pinned .inbox-pin{opacity:1}
+.inbox-items.home-list[data-view="list"] .inbox-pin:hover{background:var(--soft);border-color:transparent;color:var(--ink)}
+.inbox-items.home-list[data-view="list"] .inbox-row.is-pinned .inbox-pin{background:color-mix(in srgb,var(--yl) 62%,var(--paper));
+color:#6b4e00;border-color:transparent}
+.inbox-items.home-list[data-view="list"] .inbox-act{border-width:1px;font-weight:500}
+.inbox-items.home-list[data-view="list"] .inbox-act:hover{border-color:var(--line);background:var(--paper)}
+.inbox-items.home-list[data-view="list"] .badge{border:0;background:color-mix(in srgb,var(--pk) 52%,var(--paper));
+color:#6e1650;font-size:.73rem;font-weight:600;padding:2px 8px;font-variant-numeric:tabular-nums}
+.inbox-items.home-list[data-view="list"] .badge.warn{background:color-mix(in srgb,var(--yl) 65%,var(--paper));color:#6b4e00}
+.inbox-items.home-list[data-view="list"] .badge.quiet{background:transparent;border:0;padding:0;color:var(--muted);
+font-size:.75rem;font-weight:500}
+.inbox-items.home-list[data-view="list"] .badge.quiet::before{content:"·";margin-right:6px;opacity:.55}
+.inbox-items.home-list[data-view="list"] .inbox-time{font-size:.77rem;color:var(--muted);font-weight:400}
+.inbox-items.home-list[data-view="list"] .inbox-row.is-unread .inbox-time{color:var(--muted);font-weight:500}
+#home-needs .home-list{border:1px solid color-mix(in srgb,var(--pkd) 42%,var(--line));border-left:3px solid var(--pkd);
+box-shadow:0 1px 3px rgba(17,17,17,.04),0 6px 20px rgba(240,107,196,.07)}
+#home-needs .home-list .inbox-pin-form{align-items:flex-start;padding-top:9px}
+#home-needs .home-list .inbox-link{align-items:flex-start;padding:15px 16px 15px 6px}
+#home-needs .home-list .inbox-side{padding-top:1px}
+#home-needs .home-list .inbox-act-form{align-items:flex-start;padding-top:9px}
+.inbox-items.home-list[data-view="list"] .inbox-preview.needs-line{margin-top:4px;font-size:.92rem;line-height:1.5;
+color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal}
+.inbox-items.home-list[data-view="list"] .inbox-preview.needs-line+.needs-line{margin-top:3px}
+.inbox-items.home-list[data-view="list"] .inbox-preview.needs-line .inbox-author{color:var(--muted);font-weight:600}
+.inbox-items.home-list[data-view="list"] .inbox-preview.needs-line .home-sep{color:var(--muted)}
+.inbox-items.home-list[data-view="list"] .inbox-preview.needs-line .needs-text{color:var(--ink)}
+.home-more-ct{color:var(--muted);font-size:.82rem;font-weight:500;white-space:nowrap}
+.home-empty{background:transparent;border:0;border-radius:0;padding:2px 0 4px;color:var(--muted);font-size:.88rem;line-height:1.5}
+.home-clear{background:transparent;border:0;border-left:2.5px solid var(--pk);border-radius:0;padding:2px 0 2px 12px;
+color:var(--muted);font-size:.92rem;line-height:1.5}
+.home-clear .hw{display:inline;font-size:1.25rem;color:var(--ink);margin-right:8px}
+.home-more,.home-foot a{font-size:.85rem;font-weight:500;color:var(--muted);text-decoration:none}
+.home-more:hover,.home-foot a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.home-more{display:inline-block;margin:9px 2px 0}
+.home-foot{margin:24px 2px 0;font-size:.85rem;color:var(--muted)}
+.home-sessions{margin:24px 0 0;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.home-sessions>summary{cursor:pointer;padding:11px 14px;font-weight:600;font-size:.86rem;color:var(--muted);list-style:none;
+border-radius:10px;transition:color .12s}
+.home-sessions>summary:hover,.home-sessions[open]>summary{color:var(--ink)}
+.home-sessions>summary::-webkit-details-marker{display:none}
+.home-sessions>summary::before{content:"▸";display:inline-block;margin-right:8px;transition:transform .12s;opacity:.7}
+.home-sessions[open]>summary::before{transform:rotate(90deg)}
+.home-sessions>summary:focus-visible{outline:2px solid var(--pkd);outline-offset:1px}
+.home-sessions .home-hint{margin:0 14px 8px}
+.home-sessions .inbox-items.home-list[data-view="list"]{border:0;border-top:1px solid var(--line);border-radius:0 0 10px 10px;box-shadow:none}
+.badge.quiet{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
+.inbox-row.is-archived .inbox-name{color:var(--muted)}
+.inbox-act-form{display:flex;align-items:center;padding:0 10px 0 0;flex:none}
+.inbox-act{padding:4px 10px;min-height:32px;font-size:.8rem;font-weight:600;border:1.5px solid transparent;border-radius:8px;
+background:transparent;color:var(--muted);cursor:pointer;opacity:0;transition:opacity .12s}
+.inbox-row:hover .inbox-act,.inbox-act:focus-visible,.inbox-row.is-archived .inbox-act{opacity:1}
+.inbox-act:hover{background:var(--paper);border-color:var(--ink);color:var(--ink)}
+.inbox-act:focus-visible{outline:2px solid var(--pkd);outline-offset:1px}
+.inbox-items[data-view="grid"] .inbox-act-form{position:absolute;top:12px;right:52px;z-index:2;padding:0}
+@media (hover:none){.inbox-act{opacity:.85}.inbox-pin,.inbox-items.home-list[data-view="list"] .inbox-pin{opacity:.7}}
 @media (prefers-color-scheme: dark){
 .inbox-row.is-pinned .inbox-pin{background:#524414;color:#ffe58f;border-color:#ffe58f}
-.badge.needs{background:#7c4a1d;color:#ffe4c4;border-color:#ffd6a5}}
+.badge.needs{background:#7c4a1d;color:#ffe4c4;border-color:#ffd6a5}
+.home-search:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--pkd) 28%,transparent)}
+.home-tool-btn.is-active,.home-tool-btn.is-active:hover{background:#47203a;color:#ffd4f1}
+.home-pop{box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.home-opt:has(input:checked){background:#321b2b}
+.home-tip{background:#232323;color:#f2f2f2;border:1px solid #3a3a3a;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#home-needs .home-list{border-color:color-mix(in srgb,var(--pkd) 38%,var(--line));border-left-color:var(--pkd);
+box-shadow:0 2px 14px rgba(0,0,0,.3)}
+.inbox-items.home-list[data-view="list"] .badge{background:#47203a;color:#ffd4f1}
+.inbox-items.home-list[data-view="list"] .badge.warn{background:#423410;color:#ffe58f}
+.inbox-items.home-list[data-view="list"] .badge.quiet{background:transparent;color:var(--muted)}
+.inbox-items.home-list[data-view="list"] .inbox-row.is-pinned .inbox-pin{background:#3d3110;color:#ffe58f;border-color:transparent}}
 @media (max-width:1000px){.inbox-items[data-view="grid"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){
-body.dash main{padding:4px 16px 40px}
+body.dash main{padding:2px 16px 40px}
 body.dash .top nav{gap:4px;flex-wrap:nowrap}.dash-who{display:none}
-body.dash .top{padding:10px 16px 2px;flex-wrap:nowrap}
-.top nav a.dash-connect-btn{min-height:40px;padding:0 12px;margin-right:4px}
-.dash-head{margin:14px 0 14px;align-items:center;gap:10px}
-.dash-head h1{font-size:1.85rem}
-.dash-create-btn{padding:8px 14px;min-height:44px;font-size:.9rem}
+body.dash .top{padding:8px 16px 2px;flex-wrap:nowrap}
+body.dash .brand{font-size:26px;min-height:40px}
+.top nav a.dash-connect-btn{min-height:38px;padding:0 11px;margin-right:2px;font-size:.82rem}
+.dash-head{margin:6px 0 10px;align-items:center;gap:8px;flex-wrap:nowrap}
+.dash-head .hw{font-size:1.05rem;line-height:1.1}
+.dash-head h1{font-size:1.5rem;white-space:nowrap}
+.dash-create-btn{padding:0 13px;min-height:44px;font-size:.86rem;gap:5px}
 .inbox-controls{gap:8px}
 .inbox-search{flex:1 1 100%}
 .inbox-search input{height:44px}
@@ -581,14 +758,65 @@ body.dash .top{padding:10px 16px 2px;flex-wrap:nowrap}
 .inbox-pill{min-height:38px;flex:none}
 .inbox-items[data-view="list"] .inbox-pin-form{padding:0 0 0 4px}
 .inbox-pin{width:44px;height:44px}
+.inbox-act-form{padding:0 4px 0 0}
+.inbox-act{min-height:44px;min-width:44px;padding:4px 6px;font-size:.76rem;opacity:.9}
 .inbox-items[data-view="list"] .inbox-link{flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px 11px 4px}
 .inbox-items[data-view="list"] .inbox-top{flex-wrap:wrap;gap:4px 6px}
 .inbox-items[data-view="list"] .inbox-name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;
 -webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;flex:1 1 auto}
 .inbox-items[data-view="list"] .inbox-side{justify-content:space-between;gap:8px}
+.home-tabs{gap:20px;margin:0 0 12px}
+.home-tabs a{min-height:44px;padding:8px 2px}
+.home-search{margin:0 0 14px;padding:2px 3px 2px 0;gap:2px}
+.home-search .inbox-search svg{left:11px}
+.home-search .inbox-search input{height:44px;padding:0 4px 0 33px}
+.home-search-tools{gap:0;padding-left:2px}
+.home-pop-wrap{position:static}
+.home-tool-btn{min-width:40px;height:44px;min-height:44px;padding:0}
+.home-tool-val{display:none}
+.home-tool-btn.is-active .home-tool-dot{display:block}
+.home-pop{right:0;left:auto;width:min(260px,100%)}
+.home-opt{min-height:42px;padding:8px 10px}
+.home-pop-go{min-height:42px}
+.home-search-go{height:44px;min-height:44px;padding:0 10px;font-size:.82rem}
+.home-hint{display:none}
+.home-sec{margin-top:20px}
+.home-sec.is-empty{margin-top:12px}
+#home-needs{margin-top:2px}
+.home-toggle{min-height:38px;padding:6px 6px 6px 0}
+.home-info{width:36px;height:36px;min-height:36px;margin:-4px 0;opacity:.72}
+.home-body{margin-top:6px}
+.inbox-items.home-list[data-view="list"] .inbox-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+grid-template-rows:auto 44px;align-items:center}
+.inbox-items.home-list[data-view="list"] .inbox-link{grid-column:1 / -1;grid-row:1 / 3;display:flex;
+flex-direction:column;justify-content:space-between;align-items:stretch;gap:2px;padding:12px 14px 0 14px}
+#home-needs .home-list .inbox-link{align-items:stretch;padding:13px 14px 0 14px}
+#home-needs .home-list .inbox-side{padding-top:0}
+.inbox-items.home-list[data-view="list"] .inbox-top{flex-wrap:nowrap;align-items:baseline;gap:6px;min-width:0}
+.inbox-items.home-list[data-view="list"] .inbox-name{display:block;white-space:nowrap;overflow:hidden;
+text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.inbox-items.home-list[data-view="list"] .inbox-tags{flex:none;white-space:nowrap}
+.inbox-items.home-list[data-view="list"] .inbox-preview{margin-top:4px;display:-webkit-box;-webkit-box-orient:vertical;
+-webkit-line-clamp:2;overflow:hidden;white-space:normal}
+.inbox-items.home-list[data-view="list"] .inbox-preview.needs-line{font-size:.9rem;line-height:1.45}
+.inbox-items.home-list[data-view="list"] .inbox-author{max-width:8.5em}
+.inbox-items.home-list[data-view="list"] .inbox-side{justify-content:flex-start;gap:8px;min-height:44px;
+padding:0 116px 0 0;flex-wrap:nowrap;white-space:nowrap}
+.inbox-items.home-list[data-view="list"] .inbox-arrow{display:none}
+.inbox-items.home-list[data-view="list"] .inbox-pin-form,
+#home-needs .home-list .inbox-pin-form{grid-column:2;grid-row:2;align-items:center;padding:0;z-index:2}
+.inbox-items.home-list[data-view="list"] .inbox-act-form,
+#home-needs .home-list .inbox-act-form{grid-column:3;grid-row:2;align-items:center;padding:0 6px 0 0;z-index:2}
+.inbox-items.home-list[data-view="list"] .inbox-pin{width:44px;height:44px;opacity:.65}
+.inbox-items.home-list[data-view="list"] .inbox-act{min-height:44px;min-width:44px;padding:0 10px;font-size:.78rem;opacity:.82}
 .inbox-items[data-view="grid"]{grid-template-columns:minmax(0,1fr);gap:14px}
 .inbox-items[data-view="grid"] .inbox-link{min-height:0}
 .inbox-items[data-view="grid"] .inbox-pin-form{top:6px;right:6px}}
+"""
+
+PAGESHOW_JS = """
+// A page restored from the back/forward cache would show old pins, counts and search text.
+window.addEventListener('pageshow', function (ev) { if (ev.persisted) location.reload(); });
 """
 
 ARROW = (
@@ -620,6 +848,161 @@ GRID_ICON = (
     '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>'
     '<rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>'
 )
+FILTER_ICON = (
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<path d="M3 6h18M7 12h10M10 18h4"/></svg>'
+)
+SORT_ICON = (
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<path d="m3 8 4-4 4 4M7 4v16M21 16l-4 4-4-4M17 20V4"/></svg>'
+)
+INFO_ICON = (
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>'
+)
+CHEVRON_ICON = (
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>'
+)
+
+HOME_JS = """
+document.documentElement.classList.add('js');
+(function () {
+  var panel = document.getElementById('panel-home');
+  if (!panel) return;
+
+  panel.querySelectorAll('.home-toggle[aria-controls]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var body = document.getElementById(btn.getAttribute('aria-controls') || '');
+      if (!body) return;
+      var open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      body.hidden = !open;
+    });
+  });
+
+  var heads = Array.prototype.slice.call(panel.querySelectorAll('.home-head'));
+  function closeTips(except) {
+    heads.forEach(function (h) {
+      if (h === except) return;
+      h.classList.remove('tip-open');
+      var info = h.querySelector('.home-info');
+      if (info) info.setAttribute('aria-expanded', 'false');
+    });
+  }
+  heads.forEach(function (head) {
+    var info = head.querySelector('.home-info');
+    if (info) {
+      info.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var open = !head.classList.contains('tip-open');
+        closeTips(head);
+        closePops();
+        head.classList.remove('tip-dismissed');
+        head.classList.toggle('tip-open', open);
+        info.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    }
+    head.addEventListener('mouseleave', function () { head.classList.remove('tip-dismissed'); });
+    head.addEventListener('focusout', function (ev) {
+      if (!head.contains(ev.relatedTarget)) {
+        head.classList.remove('tip-dismissed');
+      }
+    });
+  });
+
+  var form = document.getElementById('home-search');
+  var popBtns = form ? Array.prototype.slice.call(form.querySelectorAll('.home-tool-btn[aria-controls]')) : [];
+  function closePops(exceptBtn) {
+    popBtns.forEach(function (btn) {
+      if (btn === exceptBtn) return;
+      var pop = document.getElementById(btn.getAttribute('aria-controls') || '');
+      btn.setAttribute('aria-expanded', 'false');
+      if (pop) pop.hidden = true;
+    });
+  }
+  function syncTools() {
+    if (!form) return;
+    var fIn = form.querySelector('input[name="filter"]:checked');
+    var sIn = form.querySelector('input[name="sort"]:checked');
+    var fVal = fIn ? fIn.value : 'all';
+    var sVal = sIn ? sIn.value : 'recent';
+    var fBtn = document.getElementById('home-filter-btn');
+    var sBtn = document.getElementById('home-sort-btn');
+    function paint(btn, active, base, checkedInput, resetKey) {
+      if (!btn) return;
+      var labelEl = checkedInput && checkedInput.parentElement && checkedInput.parentElement.querySelector('.home-opt-label');
+      var text = active && labelEl ? labelEl.textContent : '';
+      btn.classList.toggle('is-active', active);
+      var valEl = btn.querySelector('.home-tool-val');
+      if (valEl) valEl.textContent = text;
+      var full = active && text ? base + ': ' + text : base;
+      btn.setAttribute('aria-label', full);
+      btn.title = full;
+      var reset = form.querySelector('[data-reset="' + resetKey + '"]');
+      if (reset) reset.hidden = !active;
+    }
+    paint(fBtn, fVal !== 'all', 'Filter rooms', fIn, 'filter');
+    paint(sBtn, sVal !== 'recent', 'Sort rooms', sIn, 'sort');
+    form.classList.toggle('has-criteria', fVal !== 'all' || sVal !== 'recent');
+  }
+  popBtns.forEach(function (btn) {
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var pop = document.getElementById(btn.getAttribute('aria-controls') || '');
+      if (!pop) return;
+      var open = pop.hidden;
+      closePops(btn);
+      closeTips();
+      pop.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  });
+  if (form) {
+    form.addEventListener('change', syncTools);
+    form.querySelectorAll('[data-reset]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var key = btn.getAttribute('data-reset');
+        var def = key === 'filter' ? 'all' : 'recent';
+        var inp = form.querySelector('input[name="' + key + '"][value="' + def + '"]');
+        if (inp) { inp.checked = true; syncTools(); }
+      });
+    });
+    var qInp = form.querySelector('input[type="search"]');
+    if (qInp) qInp.addEventListener('focus', function () { closePops(); });
+    syncTools();
+  }
+
+  document.addEventListener('click', function (ev) {
+    if (!ev.target.closest || !ev.target.closest('.home-head')) closeTips();
+    if (!ev.target.closest || !ev.target.closest('.home-pop-wrap')) closePops();
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    if (location.hash === '#new-room' || location.hash === '#connect') {
+      location.hash = '';
+      return;
+    }
+    var activePop = form && form.querySelector('.home-pop:not([hidden])');
+    if (activePop) {
+      var owner = form.querySelector('[aria-controls="' + activePop.id + '"]');
+      closePops();
+      if (owner && activePop.contains(document.activeElement)) owner.focus();
+    }
+    heads.forEach(function (h) {
+      if (h.classList.contains('tip-open') || h.matches(':hover') || h.contains(document.activeElement)) {
+        h.classList.remove('tip-open');
+        h.classList.add('tip-dismissed');
+        var info = h.querySelector('.home-info');
+        if (info) info.setAttribute('aria-expanded', 'false');
+      }
+    });
+  });
+})();
+"""
 
 INBOX_JS = """
 document.documentElement.classList.add('js');
@@ -657,7 +1040,11 @@ document.documentElement.classList.add('js');
   function nameOf(el) { return (el.getAttribute('data-name') || '').toLowerCase(); }
   function idOf(el) { return el.getAttribute('data-room') || ''; }
 
-  function matchesFilter(el, f) {
+  function matchesFilter(el, f, needle) {
+    var archived = flag(el, 'data-archived');
+    if (f === 'archived') return archived;
+    // Archived rooms stay out of the list unless searched for, or they need you.
+    if (archived && !needle && !(f === 'needs_you' && flag(el, 'data-needs-you'))) return false;
     if (f === 'unread') return num(el, 'data-unread') > 0;
     if (f === 'needs_you') return flag(el, 'data-needs-you');
     if (f === 'pinned') return flag(el, 'data-pinned');
@@ -695,10 +1082,12 @@ document.documentElement.classList.add('js');
   }
 
   function updateCounts() {
-    var totals = {all: rows.length, unread: 0, needs_you: 0, pinned: 0, paused: 0};
+    var totals = {all: 0, unread: 0, needs_you: 0, pinned: 0, paused: 0, archived: 0};
     rows.forEach(function (r) {
-      if (num(r, 'data-unread') > 0) totals.unread++;
       if (flag(r, 'data-needs-you')) totals.needs_you++;
+      if (flag(r, 'data-archived')) { totals.archived++; return; }
+      totals.all++;
+      if (num(r, 'data-unread') > 0) totals.unread++;
       if (flag(r, 'data-pinned')) totals.pinned++;
       if (flag(r, 'data-paused')) totals.paused++;
     });
@@ -715,6 +1104,7 @@ document.documentElement.classList.add('js');
   function syncUrl() {
     if (!window.history || !history.replaceState) return;
     var p = new URLSearchParams();
+    p.set('tab', 'all');
     if (state.filter !== 'all') p.set('filter', state.filter);
     if (state.sort !== 'recent') p.set('sort', state.sort);
     if (state.q.trim()) p.set('q', state.q.trim());
@@ -723,13 +1113,14 @@ document.documentElement.classList.add('js');
     var target = location.pathname + (qs ? '?' + qs : '') + location.hash;
     history.replaceState(null, '', target);
     rows.forEach(function (r) {
-      var nextInput = r.querySelector('input[name="next"]');
-      if (nextInput) nextInput.value = location.pathname + (qs ? '?' + qs : '');
+      Array.prototype.forEach.call(r.querySelectorAll('input[name="next"]'), function (nextInput) {
+        nextInput.value = location.pathname + '?' + qs;
+      });
     });
   }
 
   function emptyMessage(needle) {
-    var labels = {all: '', unread: 'unread', needs_you: 'needs-you', pinned: 'pinned', paused: 'paused'};
+    var labels = {all: '', unread: 'unread', needs_you: 'needs-you', pinned: 'pinned', paused: 'paused', archived: 'archived'};
     if (needle && state.filter !== 'all') {
       return {
         title: 'no matching rooms',
@@ -754,6 +1145,12 @@ document.documentElement.classList.add('js');
     if (state.filter === 'paused') {
       return {title: 'no paused rooms', text: 'All of your rooms are active right now.'};
     }
+    if (state.filter === 'archived') {
+      return {
+        title: 'nothing archived',
+        text: 'Archive rooms you are done with. They leave Home and this list, and you can restore them here.'
+      };
+    }
     return {title: 'nothing here yet', text: 'No rooms yet. Create one, or open an invite link someone sent you.'};
   }
 
@@ -772,17 +1169,18 @@ document.documentElement.classList.add('js');
     var needle = state.q.trim().toLowerCase();
     var shown = 0;
     rows.forEach(function (r) {
-      var ok = matchesFilter(r, state.filter) && (!needle || nameOf(r).indexOf(needle) !== -1);
+      var ok = matchesFilter(r, state.filter, needle) && (!needle || nameOf(r).indexOf(needle) !== -1);
       r.hidden = !ok;
       if (ok) shown++;
       list.appendChild(r);
     });
     updateCounts();
     if (countEl) {
+      var live = rows.filter(function (r) { return !flag(r, 'data-archived'); }).length;
       if (!rows.length) {
         countEl.textContent = '';
       } else if (state.filter === 'all' && !needle) {
-        countEl.textContent = String(rows.length);
+        countEl.textContent = String(live);
       } else {
         countEl.textContent = shown + ' of ' + rows.length;
       }
@@ -1488,6 +1886,52 @@ def day_label(d: datetime, today: datetime) -> str:
     return d.strftime("%a %b %-d")
 
 
+def archive_form(r: dict[str, Any], next_url: str, csrf: str) -> str:
+    """Personal archive (or restore) button for one inbox row. Plain POST, works without JS."""
+    to_archive = not r["archived"]
+    label = "Archive" if to_archive else "Restore"
+    return (
+        f'<form method="post" action="/r/{quote(r["id"])}/archive" class="inbox-act-form">{csrf}'
+        f'<input type="hidden" name="next" value="{escape(next_url)}">'
+        f'<input type="hidden" name="archived" value="{"1" if to_archive else "0"}">'
+        f'<button type="submit" class="inbox-act" aria-label="{label} {escape(r["name"])}"'
+        f' title="{label} room (only for you)">{label}</button></form>'
+    )
+
+
+_BOT_AGENT_RE = re.compile(
+    r"bot/|\bbot\b|(?:google|bing|yandex|baidu|slack|twitter|discord|telegram|whatsapp|linkedin|"
+    r"facebook|apple)bot|crawl|spider|slurp|curl/|wget/|httpx|requests/|aiohttp|urllib|go-http|node-fetch|axios|"
+    r"headless|phantomjs|preview|monitor|uptime|python|java/|okhttp|scrapy|libwww|postman",
+    re.I,
+)
+
+
+def is_human_navigation(request: Request) -> bool:
+    """True when a room page load looks like a person opening it in a browser.
+
+    Only these loads count as a visit for Home > Recent. Link-preview fetchers, prefetches,
+    scripts and other non-navigation requests do not. Browsers that send no Sec-Fetch headers
+    still count, so an older browser is never wrongly ignored."""
+    h = request.headers
+    if request.method != "GET":
+        return False
+    if (h.get("sec-purpose") or h.get("purpose") or h.get("x-purpose") or "").lower().startswith(
+        ("prefetch", "preview")
+    ):
+        return False
+    if h.get("x-moz", "").lower() == "prefetch":
+        return False
+    mode = (h.get("sec-fetch-mode") or "navigate").lower()
+    dest = (h.get("sec-fetch-dest") or "document").lower()
+    if mode != "navigate" or dest not in ("document", "iframe", "frame"):
+        return False
+    ua = h.get("user-agent") or ""
+    if _BOT_AGENT_RE.search(ua):
+        return False
+    return True
+
+
 def rel_time(ts: int, now: int) -> str:
     """Compact relative timestamp for inbox rows: 'now', '5m', '3h', '2d', or 'Dec 10'."""
     diff = max(0, int(now) - int(ts))
@@ -1767,6 +2211,248 @@ def register_web(mcp: FastMCP, app: App) -> None:
     async def home(request: Request) -> Response:
         return landing(request)
 
+    def render_home(home: dict[str, Any], now: int, csrf: str, counts: dict[str, int] | None = None) -> str:
+        """The personal Home panel: Needs you, Favorites, Recent, collapsed agent sessions."""
+
+        def row(r: dict[str, Any], kind: str) -> str:
+            rid = quote(r["id"])
+            cls = ["home-row", "inbox-row"]
+            if r["unread"]:
+                cls.append("is-unread")
+            if r["pinned"]:
+                cls.append("is-pinned")
+            if r["archived"]:
+                cls.append("is-archived")
+            tags: list[str] = []
+            if r["archived"]:
+                tags.append('<span class="badge quiet">archived</span>')
+            if r["is_session"]:
+                tags.append('<span class="badge quiet">agent session</span>')
+            if r["paused"]:
+                tags.append('<span class="badge warn">paused</span>')
+            tags_html = f'<span class="inbox-tags">{"".join(tags)}</span>' if tags else ""
+            if kind == "needs":
+                lines: list[str] = []
+                mention = r["latest_mention"]
+                if mention:
+                    more = (
+                        f' <span class="home-more-ct">+{r["unread_mentions"] - 1} more</span>'
+                        if r["unread_mentions"] > 1
+                        else ""
+                    )
+                    lines.append(
+                        f'<span class="inbox-author">{e(mention["author_short"])}</span>'
+                        '<span class="sr-only"> mentioned you</span>'
+                        '<span class="home-sep" aria-hidden="true">: </span>'
+                        f'<span class="needs-text">{e(mention["preview"])}</span>{more}'
+                    )
+                for a in r["needs_you_agents"][:2]:
+                    if a["note"]:
+                        lines.append(
+                            f'<span class="inbox-author">{e(a["agent"])}</span>'
+                            '<span class="sr-only"> needs you</span>'
+                            '<span class="home-sep" aria-hidden="true">: </span>'
+                            f'<span class="needs-text">{e(a["note"])}</span>'
+                        )
+                    else:
+                        lines.append(
+                            f'<span class="inbox-author">{e(a["agent"])}</span> '
+                            '<span class="needs-text">needs you</span>'
+                        )
+                preview_html = "".join(f'<div class="inbox-preview needs-line">{x}</div>' for x in lines)
+                at = r["needs_you_at"] or r["activity_at"]
+            else:
+                last = r["last_message"]
+                if last:
+                    inner = f'<span class="inbox-author">{e(last["author_short"])}:</span> {e(last["preview"])}'
+                else:
+                    inner = '<span class="inbox-empty-preview">No messages yet</span>'
+                preview_html = f'<div class="inbox-preview">{inner}</div>'
+                at = r["activity_at"]
+            new_html = f'<span class="badge">{r["unread"]} new</span>' if r["unread"] else ""
+            pin_action = "Unpin" if r["pinned"] else "Pin"
+            return (
+                f'<li class="{" ".join(cls)}" data-room="{e(r["id"])}" data-kind="{kind}">'
+                f'<form method="post" action="/r/{rid}/pin" class="inbox-pin-form">{csrf}'
+                '<input type="hidden" name="next" value="/rooms">'
+                f'<button type="submit" class="inbox-pin" aria-pressed="{"true" if r["pinned"] else "false"}"'
+                f' aria-label="{pin_action} {e(r["name"])}" title="{pin_action} room">{PIN_ICON}</button></form>'
+                f'<a class="inbox-link" href="/r/{rid}"><div class="inbox-main"><div class="inbox-top">'
+                f'<span class="inbox-name" title="{e(r["name"])}">{e(r["name"])}</span>{tags_html}</div>'
+                f'{preview_html}</div><div class="inbox-side">'
+                f'<time class="inbox-time" datetime="{e(iso(at))}" title="{e(when(at))}">{e(rel_time(at, now))}</time>'
+                f'<span class="inbox-badges">{new_html}</span>'
+                f'<span class="inbox-arrow" aria-hidden="true">{ARROW}</span></div></a>'
+                + archive_form(r, "/rooms", csrf)
+                + "</li>"
+            )
+
+        def section(key: str, title: str, count: int, body_html: str, tip: str) -> str:
+            is_open = count > 0
+            sec_cls = "home-sec" if is_open else "home-sec is-empty"
+            expanded = "true" if is_open else "false"
+            hidden_attr = "" if is_open else " hidden"
+            return (
+                f'<section class="{sec_cls}" id="home-{key}" aria-labelledby="home-{key}-h">'
+                '<div class="home-head">'
+                f'<h2 class="home-h" id="home-{key}-h">'
+                f'<button type="button" class="home-toggle" aria-expanded="{expanded}"'
+                f' aria-controls="home-{key}-body" aria-describedby="home-{key}-tip">'
+                f'<span class="home-chev" aria-hidden="true">{CHEVRON_ICON}</span>'
+                f'<span>{e(title)}</span><span class="ct">{count}</span></button></h2>'
+                f'<button type="button" class="home-info" aria-label="About {e(title)}"'
+                f' aria-expanded="false" aria-describedby="home-{key}-tip">{INFO_ICON}</button>'
+                f'<span class="home-tip" id="home-{key}-tip" role="tooltip">{e(tip)}</span>'
+                '</div>'
+                f'<div class="home-body" id="home-{key}-body"{hidden_attr}>{body_html}</div>'
+                '</section>'
+            )
+
+        def lst(rows: list[str]) -> str:
+            return f'<ul class="inbox-items home-list" data-view="list">{"".join(rows)}</ul>'
+
+        has_archived = (counts["archived"] if counts else home["archived_count"]) > 0
+        filter_opts = [
+            ("all", "All"),
+            ("unread", "Unread"),
+            ("needs_you", "Needs you"),
+            ("pinned", "Pinned"),
+            ("paused", "Paused"),
+        ]
+        if has_archived:
+            filter_opts.append(("archived", "Archived"))
+        filter_rows = "".join(
+            f'<label class="home-opt"><input type="radio" name="filter" value="{val}"'
+            + (" checked" if val == "all" else "")
+            + f'><span class="home-opt-label">{e(label)}</span>'
+            + (f'<span class="home-opt-ct">{counts[val]}</span>' if counts and val in counts else "")
+            + "</label>"
+            for val, label in filter_opts
+        )
+        sort_opts = [
+            ("recent", "Latest activity"),
+            ("created", "Newest created"),
+            ("name", "Alphabetical"),
+            ("unread", "Most unread"),
+        ]
+        sort_rows = "".join(
+            f'<label class="home-opt"><input type="radio" name="sort" value="{val}"'
+            + (" checked" if val == "recent" else "")
+            + f'><span class="home-opt-label">{e(label)}</span></label>'
+            for val, label in sort_opts
+        )
+
+        parts: list[str] = [
+            '<form method="get" action="/rooms" class="home-search" id="home-search" role="search">'
+            '<input type="hidden" name="tab" value="all">'
+            f'<div class="inbox-search">{SEARCH_ICON}'
+            '<input type="search" name="q" maxlength="80" placeholder="Search all rooms…"'
+            ' autocomplete="off" aria-label="Search all rooms"></div>'
+            '<div class="home-search-tools">'
+            '<div class="home-pop-wrap">'
+            '<button type="button" class="home-tool-btn" id="home-filter-btn" aria-haspopup="true"'
+            ' aria-expanded="false" aria-controls="home-filter-pop" aria-label="Filter rooms" title="Filter rooms">'
+            f'{FILTER_ICON}<span class="home-tool-val" aria-hidden="true"></span>'
+            '<span class="home-tool-dot" aria-hidden="true"></span></button>'
+            '<div class="home-pop" id="home-filter-pop" role="region" aria-label="Filter rooms" hidden>'
+            '<div class="home-pop-head"><span>Filter</span>'
+            '<button type="button" class="home-pop-reset" data-reset="filter" hidden>Reset</button></div>'
+            f'<div class="home-pop-list" role="radiogroup" aria-label="Filter rooms">{filter_rows}</div>'
+            '<div class="home-pop-foot"><button type="submit" class="home-pop-go">Show in All rooms</button></div>'
+            '</div></div>'
+            '<div class="home-pop-wrap">'
+            '<button type="button" class="home-tool-btn" id="home-sort-btn" aria-haspopup="true"'
+            ' aria-expanded="false" aria-controls="home-sort-pop" aria-label="Sort rooms" title="Sort rooms">'
+            f'{SORT_ICON}<span class="home-tool-val" aria-hidden="true"></span>'
+            '<span class="home-tool-dot" aria-hidden="true"></span></button>'
+            '<div class="home-pop" id="home-sort-pop" role="region" aria-label="Sort rooms" hidden>'
+            '<div class="home-pop-head"><span>Sort</span>'
+            '<button type="button" class="home-pop-reset" data-reset="sort" hidden>Reset</button></div>'
+            f'<div class="home-pop-list" role="radiogroup" aria-label="Sort rooms">{sort_rows}</div>'
+            '<div class="home-pop-foot"><button type="submit" class="home-pop-go">Show in All rooms</button></div>'
+            '</div></div>'
+            '<button type="submit" class="home-search-go" id="home-search-go">Search</button>'
+            '</div></form>'
+        ]
+
+        needs = home["needs_you"]
+        needs_body = (
+            lst([row(r, "needs") for r in needs])
+            if needs
+            else '<div class="home-clear" role="status"><span class="hw">All clear</span>'
+            "Nobody is waiting on you right now.</div>"
+        )
+        parts.append(
+            section(
+                "needs",
+                "Needs you",
+                len(needs),
+                needs_body,
+                "Unread @mentions and agent requests, archived or not.",
+            )
+        )
+
+        favs = home["favorites"]
+        if favs:
+            more = home["more_favorites"]
+            more_html = (
+                f'<a class="home-more" href="/rooms?tab=all&amp;filter=pinned">{more} more pinned room'
+                f'{"s" if more != 1 else ""} in All rooms</a>'
+                if more
+                else ""
+            )
+            favs_body = lst([row(r, "fav") for r in favs]) + more_html
+        else:
+            favs_body = '<div class="home-empty">Pin the rooms you use every day with the pin icon and they stay here.</div>'
+        parts.append(
+            section(
+                "favorites",
+                "Favorites",
+                len(favs),
+                favs_body,
+                "Pinned rooms you keep close. Pin any room to add it here.",
+            )
+        )
+
+        recent = home["recent"]
+        if recent:
+            recent_body = lst([row(r, "recent") for r in recent])
+        elif not home["has_visit_history"]:
+            recent_body = (
+                '<div class="home-empty">Rooms you open will show up here. We only count rooms you open '
+                "yourself, so this starts empty and fills in as you go. Your older read history is not "
+                "used, because it cannot tell you from an agent.</div>"
+            )
+        else:
+            recent_body = (
+                '<div class="home-empty">Nothing else recent. The rooms you opened lately are shown above '
+                "or archived.</div>"
+            )
+        parts.append(
+            section(
+                "recent",
+                "Recent",
+                len(recent),
+                recent_body,
+                "Rooms you opened yourself, newest first.",
+            )
+        )
+
+        sessions = home["sessions"]
+        if sessions:
+            s_needs = sum(1 for r in sessions if r["unread"])
+            summary = f"Agent sessions · {len(sessions)}" + (f" · {s_needs} with new messages" if s_needs else "")
+            parts.append(
+                '<details class="home-sessions" id="home-sessions"><summary>'
+                f'{e(summary)}</summary><p class="home-hint">Temporary rooms for coding sessions.</p>{lst([row(r, "session") for r in sessions])}</details>'
+            )
+
+        foot = [f'<a href="/rooms?tab=all">Browse all {home["total"] - home["archived_count"]} rooms</a>']
+        if home["archived_count"]:
+            foot.append(f'<a href="/rooms?tab=all&amp;filter=archived">{home["archived_count"]} archived</a>')
+        parts.append(f'<p class="home-foot">{" · ".join(foot)}</p>')
+        return "".join(parts)
+
     @route("/rooms", ["GET"])
     async def rooms_list(request: Request) -> Response:
         se = sess(request)
@@ -1786,14 +2472,26 @@ def register_web(mcp: FastMCP, app: App) -> None:
         q = (qp.get("q") or "").strip()[:80]
 
         all_rooms = store.list_inbox(user["id"])
+        live_rooms = [r for r in all_rooms if not r["archived"]]  # archive is personal
         counts = {
-            "all": len(all_rooms),
-            "unread": sum(1 for r in all_rooms if r["unread"]),
-            "needs_you": sum(1 for r in all_rooms if r["needs_you"]),
-            "pinned": sum(1 for r in all_rooms if r["pinned"]),
-            "paused": sum(1 for r in all_rooms if r["paused"]),
+            "all": len(live_rooms),
+            "unread": sum(1 for r in live_rooms if r["unread"]),
+            "needs_you": sum(1 for r in all_rooms if r["needs_you"]),  # an archive never hides a mention
+            "pinned": sum(1 for r in live_rooms if r["pinned"]),
+            "paused": sum(1 for r in live_rooms if r["paused"]),
+            "archived": len(all_rooms) - len(live_rooms),
         }
-        ordered = filter_and_sort_inbox(all_rooms, flt="all", sort=active_sort, q="")
+        tab = qp.get("tab") or ""
+        if tab not in ("home", "all"):
+            tab = "all" if any(k in qp for k in ("filter", "sort", "q", "view")) else "home"
+        if not all_rooms:
+            tab = "all"
+        home = store.home_view(user["id"]) if all_rooms else None
+        ordered = (
+            filter_and_sort_inbox(all_rooms, flt="all", sort=active_sort, q="", include_archived=True)
+            if tab == "all"
+            else []  # Home renders only its own panel: no hidden All rows, no stale duplicate state
+        )
         visible_ids = {
             r["id"] for r in filter_and_sort_inbox(all_rooms, flt=active_filter, sort=active_sort, q=q)
         }
@@ -1807,7 +2505,7 @@ def register_web(mcp: FastMCP, app: App) -> None:
             query: str = q,
             vw: str = active_view,
         ) -> str:
-            params: dict[str, str] = {}
+            params: dict[str, str] = {"tab": "all"}
             if flt != "all":
                 params["filter"] = flt
             if srt != "recent":
@@ -1828,6 +2526,8 @@ def register_web(mcp: FastMCP, app: App) -> None:
                 cls.append("is-unread")
             if r["pinned"]:
                 cls.append("is-pinned")
+            if r["archived"]:
+                cls.append("is-archived")
             tags_parts: list[str] = []
             if r["needs_you"]:
                 reason_tip = " · ".join(r["needs_you_reasons"])
@@ -1838,6 +2538,10 @@ def register_web(mcp: FastMCP, app: App) -> None:
                 )
             if r["paused"]:
                 tags_parts.append('<span class="badge warn">paused</span>')
+            if r["archived"]:
+                tags_parts.append('<span class="badge quiet">archived</span>')
+            if r["is_session"]:
+                tags_parts.append('<span class="badge quiet">agent session</span>')
             tags_html = f'<span class="inbox-tags">{"".join(tags_parts)}</span>' if tags_parts else ""
 
             last = r["last_message"]
@@ -1866,6 +2570,7 @@ def register_web(mcp: FastMCP, app: App) -> None:
                 f' data-needs-you="{"1" if r["needs_you"] else "0"}"'
                 f' data-pinned="{"1" if r["pinned"] else "0"}"'
                 f' data-paused="{"1" if r["paused"] else "0"}"'
+                f' data-archived="{"1" if r["archived"] else "0"}"'
                 f' data-activity="{r["activity_at"]}"'
                 f' data-created="{r["created_at"]}"'
                 f' data-last-id="{r["last_message_id"]}"'
@@ -1885,7 +2590,9 @@ def register_web(mcp: FastMCP, app: App) -> None:
                 f' data-empty="{empty_flag}">{e(rel_time(r["activity_at"], now))}</time>'
                 f'<span class="inbox-badges">{unread_html}</span>'
                 f'<span class="inbox-arrow" aria-hidden="true">{ARROW}</span>'
-                "</div></a></li>"
+                "</div></a>"
+                + archive_form(r, current_url, csrf)
+                + "</li>"
             )
 
         filter_defs = [
@@ -1898,7 +2605,10 @@ def register_web(mcp: FastMCP, app: App) -> None:
             ),
             ("pinned", "Pinned", "Rooms you pinned"),
             ("paused", "Paused", "Paused rooms"),
+            ("archived", "Archived", "Rooms you archived (only you see this)"),
         ]
+        if not counts["archived"] and active_filter != "archived":
+            filter_defs = [d for d in filter_defs if d[0] != "archived"]
         pills_html = "".join(
             f'<a class="inbox-pill{" active" if key == active_filter else ""}"'
             f' href="{e(inbox_url(flt=key))}" data-filter="{key}"'
@@ -1920,10 +2630,10 @@ def register_web(mcp: FastMCP, app: App) -> None:
         )
 
         shown_count = len(visible_ids)
-        if not all_rooms:
+        if not all_rooms or tab == "home":
             count_text = ""
         elif active_filter == "all" and not q:
-            count_text = str(len(all_rooms))
+            count_text = str(len(live_rooms))
         else:
             count_text = f"{shown_count} of {len(all_rooms)}"
 
@@ -1948,6 +2658,12 @@ def register_web(mcp: FastMCP, app: App) -> None:
         elif active_filter == "paused":
             empty_title = "no paused rooms"
             empty_msg = "All of your rooms are active right now."
+        elif active_filter == "archived":
+            empty_title = "nothing archived"
+            empty_msg = "Archive rooms you are done with. They leave Home and this list, and you can restore them here."
+        elif not live_rooms:
+            empty_title = "everything is archived"
+            empty_msg = "Every room is archived. Open Archived to restore the ones you want back."
         else:
             empty_title = "nothing here yet"
             empty_msg = "No rooms yet. Create one, or open an invite link someone sent you."
@@ -2013,21 +2729,43 @@ def register_web(mcp: FastMCP, app: App) -> None:
             '<a class="dash-scrim" href="#" aria-label="Close"></a><div class="dash-box dash-connect">'
             '<a class="dash-x" href="#">Close</a>' + install_lines() + "</div></div>"
         )
+        tabs_html = (
+            '<nav class="home-tabs" aria-label="Rooms view">'
+            f'<a href="/rooms" id="tab-home"{" aria-current=\"page\"" if tab == "home" else ""}>Home</a>'
+            f'<a href="/rooms?tab=all" id="tab-all"{" aria-current=\"page\"" if tab == "all" else ""}>'
+            f'All rooms<span class="ct">{counts["all"]}</span></a></nav>'
+            if all_rooms
+            else ""
+        )
         body = (
             '<div class="dash-head"><div class="dash-head-title">'
             '<span class="hw">you, your friends, your agents</span>'
             f'<h1>Your rooms<span class="dash-count" id="inbox-count">{e(count_text)}</span></h1></div>'
             '<a class="dash-create-btn" href="#new-room"><span class="pl" aria-hidden="true">+</span>New room</a>'
             "</div>"
-            + (toolbar if all_rooms else "")
-            + f'<ul class="inbox-items" id="inbox-items" data-view="{e(active_view)}"'
-            f' data-active-filter="{e(active_filter)}" data-active-sort="{e(active_sort)}"'
-            + ("" if shown_count > 0 else " hidden")
-            + f'>{"".join(items_html)}</ul>'
-            + empty_box
+            + tabs_html
+            + (
+                f'<section id="panel-home" aria-label="Home">{render_home(home, now, csrf, counts)}</section>'
+                if tab == "home" and home
+                else (
+                    '<section id="panel-all" aria-label="All rooms">'
+                    + (toolbar if all_rooms else "")
+                    + f'<ul class="inbox-items" id="inbox-items" data-view="{e(active_view)}"'
+                    f' data-active-filter="{e(active_filter)}" data-active-sort="{e(active_sort)}"'
+                    + ("" if shown_count > 0 else " hidden")
+                    + f'>{"".join(items_html)}</ul>'
+                    + empty_box
+                    + "</section>"
+                )
+            )
             + new_room
             + connect
-            + f'<script nonce="{request.state.nonce}">{INBOX_JS}</script>'
+            + (
+                f'<script nonce="{request.state.nonce}">{INBOX_JS}</script>'
+                if tab == "all"
+                else (f'<script nonce="{request.state.nonce}">{HOME_JS}</script>' if home else "")
+            )
+            + f'<script nonce="{request.state.nonce}">{PAGESHOW_JS}</script>'
         )
         name = str(user["name"] or "")
         user_initials = "".join(w[0] for w in name.split()[:2]).upper() or "?"
@@ -2059,6 +2797,21 @@ def register_web(mcp: FastMCP, app: App) -> None:
         accept = (request.headers.get("accept") or "").lower()
         if "application/json" in accept:
             return JSONResponse({"room_id": room_id, "pinned": pinned})
+        return redirect(safe_next(str(f.get("next") or "/rooms")))
+
+    @route("/r/{room_id}/archive", ["POST"], post=True)
+    async def room_archive(request: Request) -> Response:
+        f = form(request)
+        uid = sess(request)["user"]["id"]
+        room_id = request.path_params["room_id"]
+        raw = f.get("archived")
+        if raw is None or str(raw).strip() == "":
+            archived = store.toggle_room_archive(uid, room_id)
+        else:
+            archived = store.set_room_archive(uid, room_id, str(raw).strip().lower() in ("1", "true", "yes"))
+        accept = (request.headers.get("accept") or "").lower()
+        if "application/json" in accept:
+            return JSONResponse({"room_id": room_id, "archived": archived})
         return redirect(safe_next(str(f.get("next") or "/rooms")))
 
     # ---- sign in -----------------------------------------------------
@@ -2478,9 +3231,14 @@ def register_web(mcp: FastMCP, app: App) -> None:
 
     @route("/r/{room_id}", ["GET"])
     async def room_page(request: Request) -> Response:
-        if not sess(request):
+        se = sess(request)
+        if not se:
             return need_login(request)
-        return render_room(request, request.path_params["room_id"])
+        room_id = request.path_params["room_id"]
+        response = render_room(request, room_id)
+        if is_human_navigation(request):  # only after the room loaded: non-members get a 404 above
+            store.record_visit(se["user"]["id"], room_id)
+        return response
 
     @route("/r/{room_id}/poll", ["GET"])
     async def room_poll(request: Request) -> Response:

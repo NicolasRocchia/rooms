@@ -121,6 +121,8 @@ class RoomMemory:
             if agent_name is not None and room["paused"]:
                 raise Invalid("room is paused; agents cannot change the room memory until a person resumes it")
             agent = self.store._agent(c, user_id, agent_name, True) if agent_name is not None else None
+            if agent:
+                self.store._touch_agent(c, room_id, agent["id"])
             current = self._latest(c, room_id)
             now_version = current["version"] if current else 0
             if base_version is not None and int(base_version) != now_version:
@@ -147,8 +149,6 @@ class RoomMemory:
                     now,
                 ),
             )
-            if agent:
-                self.store._touch_agent(c, room_id, agent["id"])
             c.execute(
                 "DELETE FROM room_memory WHERE room_id = ? AND id NOT IN"
                 " (SELECT id FROM room_memory WHERE room_id = ? ORDER BY id DESC LIMIT ?)",

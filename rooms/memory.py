@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from typing import Any
+from typing import Any, NamedTuple
 
 from . import messages
 from .store import Invalid, NotFound, Store, iso, person_label
@@ -60,6 +60,12 @@ def _clean(value: Any, part: str) -> str:
     return text
 
 
+class Snapshot(NamedTuple):
+    memory: dict[str, Any] | None
+    messages_since: int | None
+    first_since: int | None
+
+
 class RoomMemory:
     """Reads and writes room memory through the store's membership checks."""
 
@@ -97,9 +103,7 @@ class RoomMemory:
             self.store._room(c, user_id, room_id)
             return self.public(self._latest(c, room_id))
 
-    def snapshot(
-        self, user_id: str, room_id: str, agent_name: str | None = None
-    ) -> tuple[dict[str, Any] | None, int | None]:
+    def snapshot(self, user_id: str, room_id: str, agent_name: str | None = None) -> Snapshot:
         with self.store.db.tx() if agent_name is not None else self.store.db.read() as c:
             self.store._room(c, user_id, room_id)
             if agent_name is not None:
@@ -107,8 +111,8 @@ class RoomMemory:
                 self.store._touch_agent(c, room_id, agent["id"])
             row = self._latest(c, room_id)
             if row is None:
-                return None, None
-            return self.public(row), messages.count_chat_since(c, room_id, row["created_at"])
+                return Snapshot(None, None, None)
+            return Snapshot(self.public(row), *messages.chat_since(c, room_id, row["created_at"]))
 
     def history(self, user_id: str, room_id: str, limit: int = HISTORY_KEEP) -> list[dict[str, Any]]:
         """Newest first."""
@@ -194,7 +198,7 @@ class RoomMemory:
 
     def as_markdown(self, user_id: str, room_id: str, base_url: str) -> str:
         room = self.store.room(user_id, room_id)
-        memory = self.get(user_id, room_id)
+        memory, messages_since, _ = self.snapshot(user_id, room_id)
         front = {
             "room": room["id"],
             "name": room["name"],
@@ -202,6 +206,7 @@ class RoomMemory:
             "version": memory["version"] if memory else 0,
             "updated_by": memory["updated_by"] if memory else None,
             "updated_at": memory["updated_at"] if memory else None,
+            "messages_since": messages_since,
         }
         lines = ["---"]
         for key, value in front.items():

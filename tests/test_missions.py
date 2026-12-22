@@ -561,6 +561,9 @@ def test_a_released_task_is_not_offered_straight_back(w):
 
 
 def test_a_failed_result_proves_nothing_even_if_someone_passed_it(w):
+    from rooms import results
+
+    w.agent(A, "Third")
     m, rid = ready(w)
     w.check(rid, criteria=[m["criteria"][0]["id"]])
     results.check(w.store, A, w.room, "Third", rid, version=1, verdict="fail", how="Broken for me.")
@@ -569,12 +572,15 @@ def test_a_failed_result_proves_nothing_even_if_someone_passed_it(w):
 
 
 def test_nothing_changes_the_proof_of_a_finished_mission(w):
+    from rooms import results
+
+    w.agent(A, "Third")
     m, rid = ready(w)
     w.check(rid, criteria=[c["id"] for c in m["criteria"]])
     missions.complete(w.store, A, w.room, "Lead", m["id"], rid)
-    with pytest.raises(Forbidden, match="final"):
-        w.check(rid, verdict="fail")
-    loose = tasks.create(w.store, B, w.room, "Worker", "Something else").data["id"]
+    with pytest.raises(Forbidden, match="final"):  # through the real check, not the SQL helper
+        results.check(w.store, A, w.room, "Third", rid, version=1, verdict="fail", how="Broken for me.")
+    loose = tasks.create(w.store, B, w.room, "Worker", "Something else").task["id"]
     tasks.claim(w.store, B, w.room, "Worker", loose)
     with pytest.raises(Invalid, match="done"):
         tasks.done(w.store, B, w.room, "Worker", loose, result_id=rid)

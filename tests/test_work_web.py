@@ -172,10 +172,10 @@ def test_headings_labels_and_copy(name):
 
 def test_status_words():
     pages = all_pages()
-    assert "Verified by Codex, Bob&#x27;s agent" in pages["result"]
+    assert "Checked by Codex, Bob&#x27;s agent" in pages["result"]
     assert "Check failed by Claude, your agent" in pages["failed"]
     assert "Not checked yet" in pages["results"]
-    assert "Verified by Grok, same person&#x27;s agent" in pages["results"]
+    assert "Checked by Grok, same person&#x27;s agent" in pages["results"]
     assert 'data-k="how" open' in pages["failed"]  # a failed check is never hidden
     assert 'data-k="how" open' not in pages["result"]
     assert "Old version." in pages["old"] and "Old version." not in pages["result"]
@@ -184,7 +184,7 @@ def test_status_words():
 def test_same_person_comes_from_every_author():
     check = {**f.RESULT["checks"][0], "same_person": True}
     html = w.render_result({**f.RESULT, "checks": [check]}, f.ROOM, f.ME, f.CSRF, f.NOW, None, False, None)
-    assert "Verified by Codex, same person&#x27;s agent" in html
+    assert "Checked by Codex, same person&#x27;s agent" in html
 
 
 def test_needs_you_only_for_my_asks():
@@ -198,7 +198,7 @@ def test_needs_you_only_for_my_asks():
 def test_empty_overview():
     html = all_pages()["empty"]
     assert "start a mission" in html and "data-copy" in html and "/missions/new" in html
-    assert "Room memory" not in html
+    assert "Decisions and open questions" not in html
 
 
 def test_check_form_only_when_allowed_on_the_current_version():

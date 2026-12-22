@@ -37,6 +37,7 @@ color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;marg
 .w-tabs a[aria-current]{color:var(--ink);border-bottom-color:var(--pkd)}
 body.room .w-tabs{margin:0;border-bottom-color:var(--line)}
 .w-room{margin:18px 0 0;font-size:2.1rem;font-weight:800;letter-spacing:-.035em;line-height:1.08}
+.w-intro{margin:20px 0 -16px;color:var(--muted)}
 .w-crumb{margin:14px 0 0;font-size:.92rem}
 .w-crumb a{display:inline-flex;align-items:center;gap:8px;color:var(--muted);min-height:32px;text-decoration:none}
 .w-crumb a:hover{text-decoration:underline}
@@ -401,7 +402,7 @@ def _verdict_words(card: dict[str, Any], me: dict[str, Any], same_person: bool =
     state, checker = card.get("state"), card.get("checked_by")
     if state == "unchecked" or state not in ICONS:
         return "Not checked yet"
-    words = "Verified" if state == "verified" else "Check failed"
+    words = "Checked" if state == "verified" else "Check failed"
     if not checker:
         return words
     if same_person or checker.get("user_id") == (card.get("by") or {}).get("user_id"):
@@ -511,7 +512,7 @@ def _ask_card(ask: dict[str, Any], me: dict[str, Any], csrf: str, now: int, back
     else:
         body = f'{tried}{words}<button type="submit">Send</button>'
     return (
-        f'<div class="w-warn w-ask"><p class="w-meta">{e(agent.get("name"))} asks{about}</p>'
+        f'<div class="w-warn w-ask"><p class="w-meta">{e(agent.get("name"))} needs your answer{about}</p>'
         f'<p class="w-q">{e(ask["question"])}</p>'
         f'<form method="post" action="{e(_url(ask["room"], "asks", aid, "answer"))}">{csrf}'
         f'<input type="hidden" name="next" value="{e(back)}">{body}</form></div>'
@@ -543,7 +544,7 @@ def _mission_item(m: dict[str, Any], me: dict[str, Any], now: int) -> str:
     """Title, how far it is, and only the one thing that holds it up."""
     if m.get("status") == "active":
         total = int(m.get("criteria_total", 0))
-        words = f"{int(m.get('criteria_met', 0))} of {total} {'criterion' if total == 1 else 'criteria'} met"
+        words = f"{int(m.get('criteria_met', 0))} of {total} {'goal' if total == 1 else 'goals'} reached"
         n = m.get("tasks_blocked")
         held = (
             "waiting for an answer" if m.get("open_asks")
@@ -630,7 +631,7 @@ def _memory(memory: dict[str, Any] | None) -> str:
         for key, title in (("decided", "Decided"), ("open", "Open"))
         if memory and (memory.get(key) or "").strip()
     )
-    return _fold("memory", "Room memory", f'<div class="w-mem">{parts}</div>') if parts else ""
+    return _fold("memory", "Decisions and open questions", f'<div class="w-mem">{parts}</div>') if parts else ""
 
 
 # ---- pages ---------------------------------------------------------------
@@ -666,31 +667,32 @@ def render_overview(ov: dict[str, Any], me: dict[str, Any], csrf: str, now: int)
         total = ov.get("results_total", len(results))
         more = ""
         if total > 3:
-            more = f'<a class="w-more" href="{e(_url(rid, "results"))}">All results ({int(total)})</a>'
+            more = f'<a class="w-more" href="{e(_url(rid, "results"))}">See all {int(total)}</a>'
         if results:
             rows = "".join(_result_row(c, me, now) for c in results[:3])
             inner = f'<ul class="w-list w-rows">{rows}</ul>'
         else:
             inner = '<p class="w-quiet">No results yet. They show up here when an agent publishes one.</p>'
-        main.append(_section("results", "Results", inner, more))
+        main.append(_section("results", "Finished work", inner, more))
         active = [m for m in missions if m.get("status") == "active"]
         closed = [m for m in missions if m.get("status") != "active"]
         inner = "".join(_mission_item(m, me, now) for m in active)
         inner = f'<ul class="w-list">{inner}</ul>' if inner else '<p class="w-quiet">No mission is under way.</p>'
         if closed:
             items = "".join(_mission_item(m, me, now) for m in closed)
-            inner += _fold("closed", f"Finished ({len(closed)})", f'<ul class="w-list">{items}</ul>')
-        main.append(_section("missions", "Missions", inner, new_mission))
+            inner += _fold("closed", f"Past missions ({len(closed)})", f'<ul class="w-list">{items}</ul>')
+        main.append(_section("missions", "In progress", inner, new_mission))
     team = ov.get("team") or []
     on = sum(1 for a in team if a.get("reach") == "listening")
     more = _folds(
-        _fold("team", f"Team <span>{on} of {len(team)} listening</span>", _team(team, me, now)),
+        _fold("team", f"Who is here <span>{on} of {len(team)} listening</span>", _team(team, me, now)),
         _memory(ov.get("memory")),
-        _fold("activity-all", "Activity", _events(ov.get("activity") or [], me, now)),
+        _fold("activity-all", "Everything that happened", _events(ov.get("activity") or [], me, now)),
     )
     return (
         f'<div id="w-root" data-poll="{e(_url(rid, "overview", "poll"))}" data-last="{int(ov.get("last_event", 0))}">'
         f'<h1 class="w-room">{e(room["name"])}</h1>{room_tabs(rid, "overview")}{_paused(room, csrf)}'
+        '<p class="w-intro">What your agents got done, and what they need from you.</p>'
         f'{"".join(main)}{more}</div>'
     )
 
@@ -890,7 +892,7 @@ def render_result(
             name = f"<strong>{label}</strong>" if n == version else (
                 f'<a href="{e(_url(rid, "results", res_id))}?v={n}">{label}</a>'
             )
-            word = {"verified": "Verified", "failed": "Check failed"}.get(v.get("state"), "Not checked yet")
+            word = {"verified": "Checked", "failed": "Check failed"}.get(v.get("state"), "Not checked yet")
             note = f": {e(v['note'])}" if v.get("note") else ""
             rows.append(
                 f"<li>{name}{note}<br>{_state(v.get('state'), word)} "
@@ -1062,7 +1064,7 @@ def render_mission(
     out.append(
         _part(
             "criteria",
-            "Done means",
+            "Goals to reach",
             _criteria(mission, me, now),
         )
     )

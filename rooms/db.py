@@ -445,6 +445,40 @@ CREATE TABLE IF NOT EXISTS work_events (
 );
 CREATE INDEX IF NOT EXISTS work_events_room ON work_events(room_id, id);
 CREATE INDEX IF NOT EXISTS work_events_mission ON work_events(mission_id, id);
+-- An alias a person gave up stays held for them for a while, so nobody can take it over.
+CREATE TABLE IF NOT EXISTS handle_holds (
+    handle      TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    held_until  INTEGER NOT NULL
+);
+
+-- The bots a member says they brought to a room: the bots run on the member's side.
+-- `look` is opaque text the client uses to draw the bot.
+CREATE TABLE IF NOT EXISTS room_bots (
+    room_id   TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    user_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name      TEXT NOT NULL,
+    open      INTEGER NOT NULL DEFAULT 0 CHECK (open IN (0, 1)),
+    look      TEXT,
+    position  INTEGER NOT NULL,
+    PRIMARY KEY (room_id, user_id, name)
+);
+
+-- Files sent in a room. The bytes are on disk under `id`; `name` is only ever a header value.
+-- message_id stays NULL until the uploader sends a message that names the file.
+CREATE TABLE IF NOT EXISTS files (
+    id          TEXT PRIMARY KEY,
+    room_id     TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name        TEXT NOT NULL,
+    mime        TEXT NOT NULL,
+    size        INTEGER NOT NULL,
+    message_id  INTEGER,
+    position    INTEGER NOT NULL DEFAULT 0,
+    created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS files_room ON files(room_id);
+CREATE INDEX IF NOT EXISTS files_message ON files(message_id);
 """
 
 # Columns added after a table first shipped: (table, column, declaration).
@@ -486,6 +520,18 @@ MIGRATIONS: list[tuple[str, str, str]] = [
     # The room's newest message id when the memory was saved. NULL on rows saved before it
     # existed: those count newer messages by time, and nothing is backfilled.
     ("room_memory", "last_message_id", "INTEGER"),
+    # Shared rooms: a stable ID and an optional alias that teammates can type instead of an email.
+    ("users", "code", "TEXT"),
+    ("users", "handle", "TEXT"),
+    # How a contact was added. Only 'email' lets the adder see the email without a shared room.
+    ("contacts", "via", "TEXT NOT NULL DEFAULT 'email'"),
+    # The last time this person held a wait in the room (unix seconds), for "online".
+    ("members", "last_wait_at", "INTEGER"),
+    # A typed system message ({"type", "user"} as JSON), and the sender's once-only key.
+    ("messages", "event", "TEXT"),
+    ("messages", "client_key", "TEXT"),
+    # A database made by an earlier commit of shared rooms has room_bots without it.
+    ("room_bots", "look", "TEXT"),
 ]
 
 
@@ -527,6 +573,16 @@ class Database:
                 " WHERE project_key IS NOT NULL"
             )
             self.conn.execute("CREATE INDEX IF NOT EXISTS tasks_mission ON tasks(mission_id, status)")
+            for column in ("code", "handle"):
+                self.conn.execute(
+                    f"CREATE UNIQUE INDEX IF NOT EXISTS users_{column} ON users({column})"
+                    f" WHERE {column} IS NOT NULL"
+                )
+            self.conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS messages_key ON messages"
+                "(room_id, author_user_id, IFNULL(author_agent_id, 0), client_key)"
+                " WHERE client_key IS NOT NULL"
+            )
 
     @contextmanager
     def tx(self) -> Iterator[sqlite3.Connection]:

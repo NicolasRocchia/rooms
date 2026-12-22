@@ -585,3 +585,28 @@ def test_nothing_changes_the_proof_of_a_finished_mission(w):
     with pytest.raises(Invalid, match="done"):
         tasks.done(w.store, B, w.room, "Worker", loose, result_id=rid)
     assert missions.get(w.store, A, w.room, m["id"])["criteria"][0]["state"] == "met"
+
+
+def test_removing_a_member_frees_the_work_they_held(w):
+    m = w.mission()
+    tid = w.task(m["id"])
+    tasks.claim(w.store, B, w.room, "Worker", tid)
+    missions.ask(w.store, B, w.room, "Worker", question="q", tried="t", mission_id=m["id"])
+    w.store.remove_member(A, w.room, B)
+    row = w.store.db.one("SELECT status, claimed_by FROM tasks WHERE id = ?", (tid,))
+    assert (row["status"], row["claimed_by"]) == ("pending", None)
+    assert w.store.db.one("SELECT status FROM asks")["status"] == "withdrawn"
+    with pytest.raises(NotFound):
+        missions.get(w.store, B, w.room, m["id"])
+
+
+def test_the_last_person_leaving_deletes_the_room_and_its_missions(w):
+    m, rid = ready(w)
+    w.check(rid, criteria=[c["id"] for c in m["criteria"]])
+    missions.complete(w.store, A, w.room, "Lead", m["id"], rid)
+    for user in [r["user_id"] for r in w.store.db.all("SELECT user_id FROM members WHERE room_id = ?", (w.room,))]:
+        out = w.store.leave(user, w.room, hand_over=True)
+    assert out["deleted"]
+    for table in ("missions", "results", "result_versions", "result_checks", "tasks", "work_events"):
+        assert w.store.db.one(f"SELECT COUNT(*) AS n FROM {table}")["n"] == 0, table
+    assert not w.store.db.all("PRAGMA foreign_key_check")

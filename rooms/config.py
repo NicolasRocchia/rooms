@@ -60,6 +60,7 @@ class Settings:
     workos_api_key: str = ""
     workos_client_id: str = ""
     db_path: str = "./data/rooms.db"
+    files_path: str = ""  # empty: a "files" folder next to the database
     dev_tokens: dict[str, DevUser] = field(default_factory=dict)
     cookie_secure: bool = True
     host: str = "0.0.0.0"
@@ -106,6 +107,7 @@ class Settings:
             workos_client_id=os.getenv("WORKOS_CLIENT_ID", "").strip(),
             db_path=os.getenv("ROOMS_DB", "./data/rooms.db").strip() or "./data/rooms.db",
             uploads_dir=os.getenv("ROOMS_UPLOADS", "").strip(),
+            files_path=os.getenv("ROOMS_FILES", "").strip(),
             dev_tokens=parse_dev_tokens(os.getenv("DEV_TOKENS", "")) if mode == "dev" else {},
             cookie_secure=_bool(os.getenv("COOKIE_SECURE"), True),
             host=os.getenv("HOST", "0.0.0.0").strip() or "0.0.0.0",

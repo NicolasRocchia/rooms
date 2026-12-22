@@ -1041,6 +1041,15 @@ class Store:
             )
             return bool(cur.rowcount)
 
+    def unread_for_person(self, user_id: str, room_id: str) -> int:
+        """Chat messages from others since this person last read the chat page."""
+        with self.db.read() as c:
+            self._room(c, user_id, room_id)
+            r = c.execute(
+                "SELECT last_id FROM cursors WHERE reader = ? AND room_id = ?", (f"u:{user_id}", room_id)
+            ).fetchone()
+            return messages.count_from_others(c, room_id, int(r[0]) if r else 0, user_id=user_id)
+
     def list_inbox(self, user_id: str) -> list[dict[str, Any]]:
         """Permitted rooms for the homepage inbox with latest preview, pin state, and attention signals.
 
@@ -1094,6 +1103,29 @@ class Store:
                         "updated_at": int(ar["updated_at"]),
                     }
                 )
+
+            # Asks wait for the person until answered, so they never go stale like a status.
+            asking: dict[str, set[str]] = defaultdict(set)
+            for k in c.execute(
+                "SELECT k.room_id, k.question, k.created_at, a.name FROM asks k JOIN agents a ON a.id = k.agent_id"
+                " WHERE k.user_id = ? AND k.status = 'open' ORDER BY k.id DESC",
+                (user_id,),
+            ).fetchall():
+                rid = k["room_id"]
+                if k["name"] not in asking[rid]:  # the question says more than a status does
+                    agents_needing_you[rid] = [a for a in agents_needing_you[rid] if a["agent"] != k["name"]]
+                asking[rid].add(k["name"])
+                agents_needing_you[rid].append(
+                    {"agent": k["name"], "note": k["question"], "updated_at": int(k["created_at"])}
+                )
+            with_work = {
+                r[0]
+                for r in c.execute(
+                    f"SELECT room_id FROM missions WHERE room_id IN ({placeholders})"
+                    f" UNION SELECT room_id FROM results WHERE room_id IN ({placeholders})",
+                    [*room_ids, *room_ids],
+                ).fetchall()
+            }
 
             out: list[dict[str, Any]] = []
             for r in rows:
@@ -1187,6 +1219,8 @@ class Store:
                         "activity_at": activity_at,
                         "activity_at_iso": iso(activity_at),
                         "last_message_id": last_msg_id,
+                        "has_work": rid in with_work,
+                        "asks": rid in asking,
                         "needs_you": needs_you,
                         "needs_you_agents": ny_agents,
                         "unread_mentions": unread_mentions,

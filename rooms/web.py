@@ -16,6 +16,7 @@ import secrets
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from html import escape
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlencode
 
@@ -24,6 +25,7 @@ from fastmcp import FastMCP
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 
+from . import results, uploads
 from .agent_api import agent_instructions, register_agent_api
 from .auth import WORKOS_API, display_name
 from .notify import MAX_WAIT, TooManyWaits
@@ -47,11 +49,13 @@ from .store import (
     person_label,
     safe_next,
 )
+from .work_web import WORK_CSS, register_work_web, result_strip, room_tabs
 
 if TYPE_CHECKING:
     from .server import App
 
 log = logging.getLogger("rooms.web")
+WORK_PAGES = {"work", "room", "dash"}
 INVITE_TOKEN_RE = re.compile(r"[A-Za-z0-9_\-]{16,64}")
 
 SESSION_COOKIE = "rooms_session"  # "__Host-rooms_session" when COOKIE_SECURE
@@ -2004,6 +2008,13 @@ def rel_time(ts: int, now: int) -> str:
     return dt.strftime("%b %-d, %Y")
 
 
+def room_url(r: dict[str, Any]) -> str:
+    """Where a room of the home lists opens: its Overview once it holds missions or results,
+    the chat when it is only a chat or an unread @mention waits there."""
+    chat_first = not r["has_work"] and not r["asks"] or (r["unread_mentions"] and not r["asks"])
+    return f"/r/{quote(r['id'])}" + ("" if chat_first else "/overview")
+
+
 def author_parts(m: dict[str, Any], me: str) -> tuple[str, str, bool]:
     """Display name, a short role line and whether it is an agent, from the author label
     ("Agent · Person #tag" or "Person #tag"). Names cannot contain '·' or '#'."""
@@ -2042,7 +2053,7 @@ def register_web(mcp: FastMCP, app: App) -> None:
             f"form-action {csp_form}",
         )
         resp.headers["X-Content-Type-Options"] = "nosniff"
-        resp.headers["Referrer-Policy"] = "same-origin"
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
         resp.headers.setdefault("Cache-Control", "no-store")
         if s.cookie_secure:
             resp.headers["Strict-Transport-Security"] = "max-age=31536000"
@@ -2072,7 +2083,8 @@ def register_web(mcp: FastMCP, app: App) -> None:
             f'<meta name="viewport" content="width=device-width,initial-scale=1{fit}">'
             '<meta name="color-scheme" content="light dark">'
             f'<link rel="icon" type="image/svg+xml" href="{FAVICON}">{FONTS}'
-            f"<title>{e(title)} · Rooms</title><style>{CSS}{DASH_CSS if body_class == 'dash' else ''}</style></head>"
+            f"<title>{e(title)} · Rooms</title><style>{CSS}{DASH_CSS if body_class == 'dash' else ''}"
+            f"{WORK_CSS if body_class in WORK_PAGES else ''}</style></head>"
             + (f'<body class="{body_class}">' if body_class else "<body>")
             + f'<header class="top"><a class="brand" href="/">{MARK}Rooms</a><nav>{nav}</nav></header>'
             f"<main>{body}</main></body></html>"
@@ -2362,7 +2374,7 @@ Explain that this connects their account across their rooms. For one room only, 
                 '<input type="hidden" name="next" value="/rooms">'
                 f'<button type="submit" class="inbox-pin" aria-pressed="{"true" if r["pinned"] else "false"}"'
                 f' aria-label="{pin_action} {e(r["name"])}" title="{pin_action} room">{PIN_ICON}</button></form>'
-                f'<a class="inbox-link" href="/r/{rid}"><div class="inbox-main"><div class="inbox-top">'
+                f'<a class="inbox-link" href="{room_url(r)}"><div class="inbox-main"><div class="inbox-top">'
                 f'<span class="inbox-name" title="{e(r["name"])}">{e(r["name"])}</span>{tags_html}</div>'
                 f'{preview_html}</div><div class="inbox-side">'
                 f'<time class="inbox-time" datetime="{e(iso(at))}" title="{e(when(at))}">{e(rel_time(at, now))}</time>'
@@ -2665,7 +2677,7 @@ Explain that this connects their account across their rooms. For one room only, 
                 f'<input type="hidden" name="next" value="{e(current_url)}">'
                 f'<button type="submit" class="inbox-pin" aria-pressed="{"true" if r["pinned"] else "false"}"'
                 f' aria-label="{pin_action} {e(r["name"])}" title="{pin_action} room">{PIN_ICON}</button></form>'
-                f'<a class="inbox-link" href="/r/{rid}">'
+                f'<a class="inbox-link" href="{room_url(r)}">'
                 f'<div class="inbox-main"><div class="inbox-top">'
                 f'<span class="inbox-name" title="{e(r["name"])}">{e(r["name"])}</span>{tags_html}'
                 f'</div><div class="inbox-preview">{preview_html}</div></div>'
@@ -2831,6 +2843,7 @@ Explain that this connects their account across their rooms. For one room only, 
             + tabs_html
             + (
                 f'<section id="panel-home" aria-label="Home">{render_home(home, now, csrf, counts)}</section>'
+                + result_strip(results.latest_for_person(store, user["id"], 5), user, now)
                 if tab == "home" and home
                 else (
                     '<section id="panel-all" aria-label="All rooms">'
@@ -3112,6 +3125,7 @@ Explain that this connects their account across their rooms. For one room only, 
                 f'<div class="room-head"><h1>{e(room["name"])}</h1><div class="r">'
                 f'<div class="faces" aria-label="{len(members)} people, {len(agents)} agents">{face_html}</div>'
                 '<a class="btn" href="#room-panel" aria-controls="room-panel">Room</a></div></div>'
+                + room_tabs(room["id"], "chat")
             )
         ]
 
@@ -3811,4 +3825,19 @@ Explain that this connects their account across their rooms. For one room only, 
             nonce,
         )
 
+    uploads.register_files(mcp, app, route, need_login)
+    register_work_web(
+        mcp,
+        app,
+        SimpleNamespace(
+            route=route,
+            page=page,
+            sess=sess,
+            form=form,
+            csrf_field=csrf_field,
+            redirect=redirect,
+            need_login=need_login,
+            as_int=as_int,
+        ),
+    )
     register_agent_api(mcp, app, secure)

@@ -204,7 +204,7 @@ Tests: `uv run pytest -q`
 
 - Build from the Dockerfile.
 - Mount a volume at `/data` (the SQLite file is `/data/rooms.db`).
-- Uploaded files live in the `uploads` folder next to the database. Back up both together.
+- Uploaded files live in the `result-files` folder next to the database (`ROOMS_UPLOADS` moves it). Back up both together.
 - Memory cap 256 MiB.
 - Updates stop the old container first, because SQLite uses a file lock.
 - Env: `AUTH_MODE=workos`, `MCP_BASE_URL`, `AUTHKIT_DOMAIN`, `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `ROOMS_DB`, `COOKIE_SECURE`, `LOG_LEVEL`. See `.env.example`. Keep `WORKOS_API_KEY` in the environment, not in the repo.

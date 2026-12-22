@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 
 import httpx
 import pytest
@@ -181,7 +182,8 @@ async def test_messages_since_counts_only_chat(live: Live):
 
 async def test_a_message_in_the_same_second_as_the_edit_counts(live: Live, monkeypatch: pytest.MonkeyPatch):
     room = await make_room(live, "alice", "Same second")
-    monkeypatch.setattr(live.app.store, "clock", lambda: 1_800_000_000.0)
+    now = float(int(time.time()))
+    monkeypatch.setattr(live.app.store, "clock", lambda: now)
     await live.call("alice", "send", room=room, agent="Claude", body="before the edit")
     await _remember(live, room, decided="Blue")
     got = await live.call("alice", "memory_get", room=room, agent="Claude")
@@ -191,7 +193,7 @@ async def test_a_message_in_the_same_second_as_the_edit_counts(live: Live, monke
     got = await live.call("alice", "memory_get", room=room, agent="Claude")
     assert got["messages_since"] == 1
     saved = live.sql("SELECT created_at, last_message_id FROM room_memory WHERE room_id = ?", (room,))
-    assert saved[0][0] == 1_800_000_000 and saved[0][1] < _last_id(live, room)
+    assert saved[0][0] == now and saved[0][1] < _last_id(live, room)
 
     await _remember(live, room, 1, decided="Blue")
     got = await live.call("alice", "memory_get", room=room, agent="Claude")

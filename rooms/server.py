@@ -21,7 +21,7 @@ from fastmcp import FastMCP
 from fastmcp.server.auth import TokenVerifier
 from starlette.middleware import Middleware
 
-from . import tasks
+from . import tasks, uploads
 from .auth import build_auth, user_verifier
 from .config import Settings
 from .db import Database
@@ -50,6 +50,7 @@ class App:
     user_verifier: TokenVerifier | None = None
     workos_transport: httpx.AsyncBaseTransport | None = None
     memory: RoomMemory = field(init=False)
+    files: uploads.FileStore = field(init=False)
 
     @asynccontextmanager
     async def person_waiting(self, user_id: str, room_id: str) -> AsyncIterator[None]:
@@ -72,17 +73,21 @@ class App:
 
     def __post_init__(self) -> None:
         self.memory = RoomMemory(self.store)
+        self.files = uploads.FileStore(self.settings.uploads_path)
         self.store.on_join = self.notifier.bump
         self.listening.on_listen = self.store.touch_listen
         self.listening.on_stop = self.store.forget_listen
 
 
-async def _purge_loop(store: Store) -> None:
+async def _purge_loop(app: App) -> None:
     while True:
         try:
-            removed = store.purge_expired()
+            removed = app.store.purge_expired()
             if removed:
                 log.info("retention purge removed %s messages", removed)
+            dropped = await asyncio.to_thread(uploads.sweep, app.store, app.files)
+            if dropped:
+                log.info("file sweep removed %s files", dropped)
         except Exception:  # keep the loop alive; log and retry next hour
             log.exception("retention purge failed")
         await asyncio.sleep(PURGE_EVERY)
@@ -157,7 +162,7 @@ def build_server(settings: Settings | None = None) -> FastMCP:
 
     @asynccontextmanager
     async def lifespan(_: FastMCP) -> AsyncIterator[dict]:
-        purge_task = asyncio.create_task(_purge_loop(app.store))
+        purge_task = asyncio.create_task(_purge_loop(app))
         sweep_task = asyncio.create_task(_task_sweep_loop(app))
         try:
             yield {}

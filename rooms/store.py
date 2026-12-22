@@ -83,6 +83,11 @@ DEFAULT_LIMITS: dict[str, tuple[int, int]] = {
     "device_view": (30, 60),
     "status": (60, 60),
     "memory": (60, 3600),
+    "mission": (30, 3600),
+    "work": (240, 3600),
+    "result": (60, 3600),
+    "upload": (120, 3600),
+    "ask": (20, 3600),
     "handle_try": (20, 3600),  # asking for an alias tells you whether it is taken
     "handle_change": (5, 86400),
     "bots": (60, 3600),
@@ -559,6 +564,11 @@ _LIMIT_TEXT = {
     "file_upload": "too many files in this room",
     "status": "too many status updates",
     "memory": "too many memory updates",
+    "mission": "too many new missions",
+    "work": "too many mission changes",
+    "result": "too many results",
+    "upload": "too many uploads",
+    "ask": "too many asks",
 }
 
 
@@ -687,6 +697,9 @@ class Store:
             ).fetchone()
             or c.execute(
                 "SELECT 1 FROM tasks WHERE created_by_user = ? LIMIT 1", (pokebots_sub,)
+            ).fetchone()
+            or c.execute(
+                "SELECT 1 FROM work_events WHERE user_id = ? LIMIT 1", (pokebots_sub,)
             ).fetchone()
             or c.execute(
                 "SELECT 1 FROM room_memory WHERE user_id = ? LIMIT 1", (pokebots_sub,)
@@ -1143,6 +1156,14 @@ class Store:
             )
             return bool(cur.rowcount)
 
+    def bring_agent(self, user_id: str, room_id: str, agent_name: str) -> int:
+        """Put the caller's agent on the room's team, so others can hand it work before it writes."""
+        with self.db.tx() as c:
+            self._room(c, user_id, room_id)
+            agent_id = self._agent(c, user_id, agent_name, True)["id"]
+            self._touch_agent(c, room_id, agent_id)
+        return agent_id
+
     def list_inbox(self, user_id: str) -> list[dict[str, Any]]:
         """Permitted rooms for the homepage inbox with latest preview, pin state, and attention signals.
 
@@ -1196,6 +1217,29 @@ class Store:
                         "updated_at": int(ar["updated_at"]),
                     }
                 )
+
+            # Asks wait for the person until answered, so they never go stale like a status.
+            asking: dict[str, set[str]] = defaultdict(set)
+            for k in c.execute(
+                "SELECT k.room_id, k.question, k.created_at, a.name FROM asks k JOIN agents a ON a.id = k.agent_id"
+                " WHERE k.user_id = ? AND k.status = 'open' ORDER BY k.id DESC",
+                (user_id,),
+            ).fetchall():
+                rid = k["room_id"]
+                if k["name"] not in asking[rid]:  # the question says more than a status does
+                    agents_needing_you[rid] = [a for a in agents_needing_you[rid] if a["agent"] != k["name"]]
+                asking[rid].add(k["name"])
+                agents_needing_you[rid].append(
+                    {"agent": k["name"], "note": k["question"], "updated_at": int(k["created_at"])}
+                )
+            with_work = {
+                r[0]
+                for r in c.execute(
+                    f"SELECT room_id FROM missions WHERE room_id IN ({placeholders})"
+                    f" UNION SELECT room_id FROM results WHERE room_id IN ({placeholders})",
+                    [*room_ids, *room_ids],
+                ).fetchall()
+            }
 
             out: list[dict[str, Any]] = []
             for r in rows:
@@ -1291,6 +1335,8 @@ class Store:
                         "activity_at": activity_at,
                         "activity_at_iso": iso(activity_at),
                         "last_message_id": last_msg_id,
+                        "has_work": rid in with_work,
+                        "asks": rid in asking,
                         "needs_you": needs_you,
                         "needs_you_agents": ny_agents,
                         "unread_mentions": unread_mentions,
@@ -1534,6 +1580,10 @@ class Store:
             " WHERE room_id = ? AND user_id = ? AND status = 'approved'",
             (room_id, user_id),
         )
+        from . import work  # here, because work imports this module
+
+        room = dict(c.execute("SELECT * FROM rooms WHERE id = ?", (room_id,)).fetchone())
+        work.release_member(c, self.now(), room, user_id, agent_ids)
 
     def leave(self, user_id: str, room_id: str, *, hand_over: bool = False) -> dict[str, Any]:
         """Leave a room. With `hand_over` the owner may leave too: the longest-standing member
@@ -2708,6 +2758,7 @@ class Store:
             c.execute("DELETE FROM agent_devices WHERE expires_at <= ?", (now,))
             c.execute("DELETE FROM agent_tokens WHERE expires_at <= ?", (now,))
             c.execute("DELETE FROM listen_tokens WHERE expires_at <= ?", (now,))
+            c.execute("DELETE FROM file_tickets WHERE expires_at <= ?", (now,))
             c.execute("DELETE FROM handle_holds WHERE held_until <= ?", (now,))
             gone = files.purge(c, now)
             kept = files.all_ids(c)

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterable
 from typing import Any
 
 # The system column distinguishes quiet notes from notices that wake agents.
@@ -65,9 +66,11 @@ def insert(
     system: bool = False,
     checkin: bool = False,
     notify_agents: bool = False,
+    targets: Iterable[int] = (),
     event: dict[str, Any] | None = None,
     client_key: str | None = None,
 ) -> int:
+    """`targets` are agent ids a quiet system note should still wake (see message_targets)."""
     cur = conn.execute(
         "INSERT INTO messages (room_id, thread_id, author_user_id, author_agent_id, body,"
         " mentions, system, checkin, created_at, event, client_key)"
@@ -86,7 +89,12 @@ def insert(
             client_key,
         ),
     )
-    return int(cur.lastrowid)
+    message_id = int(cur.lastrowid)
+    for agent_id in sorted(set(targets)):
+        conn.execute(
+            "INSERT INTO message_targets (message_id, agent_id) VALUES (?, ?)", (message_id, agent_id)
+        )
+    return message_id
 
 
 def by_key(
@@ -145,15 +153,17 @@ def latest(conn: sqlite3.Connection, room_id: str, limit: int = 50) -> list[dict
 
 def _not_mine(agent_id: int | None, user_id: str | None) -> tuple[str, list[Any]]:
     """SQL filter: drop messages written by this reader. Agents skip quiet system
-    notes, check-ins, and notices about their own person, except a pause or resume."""
+    notes (unless the note names them in message_targets), check-ins, and notices about their
+    own person, except a pause or resume."""
     if agent_id is not None:
         return (
             " AND m.checkin = 0"
             f" AND (m.system = 0 OR (m.system = {_SYSTEM_NOTICE}"
             " AND (m.author_user_id != (SELECT user_id FROM agents WHERE id = ?)"
-            " OR json_extract(m.event, '$.type') IN ('paused', 'resumed'))))"
+            " OR json_extract(m.event, '$.type') IN ('paused', 'resumed')))"
+            " OR EXISTS (SELECT 1 FROM message_targets t WHERE t.message_id = m.id AND t.agent_id = ?))"
             " AND (m.author_agent_id IS NULL OR m.author_agent_id != ?)",
-            [agent_id, agent_id],
+            [agent_id, agent_id, agent_id],
         )
     if user_id is not None:
         return " AND NOT (m.author_agent_id IS NULL AND m.author_user_id = ?)", [user_id]
@@ -196,6 +206,15 @@ def count_from_others(
     r = conn.execute(
         "SELECT COUNT(*) FROM messages m WHERE m.room_id = ? AND m.id > ?" + mine_sql,
         [room_id, after_id, *mine_params],
+    ).fetchone()
+    return int(r[0])
+
+
+def count_chat_since(conn: sqlite3.Connection, room_id: str, after_id: int | None, created_after: int) -> int:
+    column, value = ("id", after_id) if after_id is not None else ("created_at", created_after)
+    r = conn.execute(
+        f"SELECT COUNT(*) FROM messages WHERE room_id = ? AND {column} > ? AND system = 0 AND checkin = 0",
+        (room_id, value),
     ).fetchone()
     return int(r[0])
 

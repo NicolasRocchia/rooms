@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import httpx
 import pytest
 from conftest import USERS, Live, _free_port, make_room, run_live
@@ -102,6 +104,21 @@ async def test_summary_download(live: Live):
     assert real.status_code == missing.status_code == 404 and "Ship Friday" not in real.text
     signed_out = live.web(None).get(f"/r/{room}/summary.md")
     assert signed_out.status_code == 303 and signed_out.headers["location"].startswith("/login?")
+
+
+async def test_a_message_in_the_same_second_shows_the_note(live: Live, monkeypatch: pytest.MonkeyPatch):
+    room = await make_room(live, "alice", "Same second")
+    now = float(int(time.time()))
+    monkeypatch.setattr(live.app.store, "clock", lambda: now)
+    await live.call("alice", "memory_update", room=room, agent="Claude", base_version=0, decided="Blue")
+    alice = live.web("alice")
+    assert '<p class="behind" data-version="1"><span role="status"></span>' in _summary(alice.get(f"/r/{room}").text)
+
+    sent = await live.call("alice", "send", room=room, agent="Codex", body="Actually, green")
+    shown = _summary(alice.get(f"/r/{room}").text)
+    assert "1 new message since this summary was updated." in shown
+    assert f'<a href="#m{sent["id"]}">See the first one</a>' in shown
+    assert "messages_since: 1\n" in alice.get(f"/r/{room}/summary.md").text
 
 
 async def test_the_download_keeps_the_name_and_notes_literal(live: Live):

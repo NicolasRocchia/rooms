@@ -102,10 +102,8 @@ border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
 .w-folds>details[open]>summary::after{transform:rotate(-135deg)}
 .w-folds>details>summary span{font-weight:400;color:var(--muted);margin-left:6px}
 .w-folds>details>.w-h3:first-of-type{margin-top:4px}
-.w-sub-h{margin:20px 0 4px;font-size:.92rem;font-weight:700}
 .w-sec summary,.w-fold summary{min-height:44px;display:list-item;padding:10px 0;font-size:.9rem}
 summary:focus-visible,video:focus-visible,iframe:focus-visible{outline:2px solid var(--pkd);outline-offset:2px}
-.w-new{margin-top:12px}
 .w-empty{margin-top:32px;padding:26px 24px}
 .w-empty .hw{font-size:1.6rem;margin:0 0 4px}
 .w-empty .codebox{margin:14px 0}
@@ -821,7 +819,7 @@ def render_result(
             _fold(
                 "report",
                 "Read the report",
-                f'<iframe class="w-frame" sandbox="" referrerpolicy="no-referrer" src="{e(frame_src)}" '
+                f'<iframe class="w-frame" loading="lazy" sandbox="" referrerpolicy="no-referrer" src="{e(frame_src)}" '
                 f'title="Report: {e(result["title"])}"></iframe>'
                 f'<a class="w-more" href="{e(frame_src)}">Open full page</a>',
                 "w-fold w-button w-report",
@@ -898,7 +896,7 @@ def render_result(
                 "delete",
                 "Delete this result",
                 f'<form method="post" action="{e(_url(rid, "results", res_id, "delete"))}">{csrf}'
-                "<p>This removes every version, its checks and its files. It cannot be undone.</p>"
+                "<p>This removes every version, its checks and its files, also where it proves a mission. It cannot be undone.</p>"
                 '<button type="submit" class="w-red">Delete for good</button></form>',
                 "w-danger",
             )

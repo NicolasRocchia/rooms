@@ -34,11 +34,12 @@ This page is the contract for both. Words first, then rules, then the code inter
    version it looked at; a new version starts unchecked. Views always say when the checker belongs
    to the same person as the author.
 7. **One open fail wins.** For a version, take each checker's latest verdict. Any fail: `failed`.
-   Otherwise any pass: `verified`. Otherwise `unchecked`. A criterion works the same way over
+   Otherwise any pass: `verified`. A pass on a failed version proves no criterion. Otherwise `unchecked`. A criterion works the same way over
    checks of *current* versions of results in its mission: `not_met`, `met` or `open`.
 8. **Done means proved.** A mission completes only with a verified result of that mission, every
    criterion met, no open task and no open ask. Agents: only the lead. People: any member. After that
-   its results are final: a new version is refused.
+   its results are final: a new version, a new check or a new tied task is refused. Deleting one is still
+   possible, for a person who has to remove something private.
 9. **Work never stays stuck.** A claim that runs out returns the task and wakes the lead. The third
    time, the task becomes blocked. A task handed to an agent that does not claim it within 15
    minutes is open to everyone, and the lead is woken. A task whose agent asks its person is parked, and

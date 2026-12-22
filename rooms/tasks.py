@@ -631,6 +631,8 @@ def _user_name(c: sqlite3.Connection, user_id: str) -> str:
 
 
 def _check_result(c: sqlite3.Connection, room_id: str, mission_id: int | None, result_id: str) -> None:
+    from . import results
+
     r = c.execute(
         "SELECT mission_id FROM results WHERE room_id = ? AND id = ?", (room_id, str(result_id))
     ).fetchone()
@@ -638,6 +640,8 @@ def _check_result(c: sqlite3.Connection, room_id: str, mission_id: int | None, r
         raise NotFound("result not found")
     if mission_id and r["mission_id"] and r["mission_id"] != mission_id:
         raise Invalid("that result belongs to another mission")
+    if results.finished(c, str(result_id)):
+        raise Invalid("that result's mission is done, so it can no longer change; leave `result` out")
 
 
 def claim(store: Store, user_id: str, room_id: str, agent: str, task_id: int, minutes: Any = None) -> Changed:

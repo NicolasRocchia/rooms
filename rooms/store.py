@@ -1049,15 +1049,6 @@ class Store:
             self._touch_agent(c, room_id, agent_id)
         return agent_id
 
-    def unread_for_person(self, user_id: str, room_id: str) -> int:
-        """Chat messages from others since this person last read the chat page."""
-        with self.db.read() as c:
-            self._room(c, user_id, room_id)
-            r = c.execute(
-                "SELECT last_id FROM cursors WHERE reader = ? AND room_id = ?", (f"u:{user_id}", room_id)
-            ).fetchone()
-            return messages.count_from_others(c, room_id, int(r[0]) if r else 0, user_id=user_id)
-
     def list_inbox(self, user_id: str) -> list[dict[str, Any]]:
         """Permitted rooms for the homepage inbox with latest preview, pin state, and attention signals.
 

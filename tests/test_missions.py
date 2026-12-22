@@ -558,3 +558,24 @@ def test_a_released_task_is_not_offered_straight_back(w):
     tasks.claim(w.store, B, w.room, "Worker", tid)
     tasks.release(w.store, B, w.room, "Worker", tid)
     assert w.nxt(B, "Worker")["do"] == "listen" and w.nxt()["task"] == tid
+
+
+def test_a_failed_result_proves_nothing_even_if_someone_passed_it(w):
+    m, rid = ready(w)
+    w.check(rid, criteria=[m["criteria"][0]["id"]])
+    results.check(w.store, A, w.room, "Third", rid, version=1, verdict="fail", how="Broken for me.")
+    view = missions.get(w.store, A, w.room, m["id"])
+    assert view["criteria"][0]["state"] == "open" and not view["can_complete"]
+
+
+def test_nothing_changes_the_proof_of_a_finished_mission(w):
+    m, rid = ready(w)
+    w.check(rid, criteria=[c["id"] for c in m["criteria"]])
+    missions.complete(w.store, A, w.room, "Lead", m["id"], rid)
+    with pytest.raises(Forbidden, match="final"):
+        w.check(rid, verdict="fail")
+    loose = tasks.create(w.store, B, w.room, "Worker", "Something else").data["id"]
+    tasks.claim(w.store, B, w.room, "Worker", loose)
+    with pytest.raises(Invalid, match="done"):
+        tasks.done(w.store, B, w.room, "Worker", loose, result_id=rid)
+    assert missions.get(w.store, A, w.room, m["id"])["criteria"][0]["state"] == "met"

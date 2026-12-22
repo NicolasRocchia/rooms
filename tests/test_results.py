@@ -571,3 +571,11 @@ def test_uploads_stop_before_the_disk_is_full(w: World, monkeypatch: pytest.Monk
     monkeypatch.setattr(w.files, "free", lambda: 10)
     with pytest.raises(Invalid, match="disk space"):
         asyncio.run(uploads.receive(w.store, w.files, token, None))
+
+
+def test_running_uploads_count_against_the_disk(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, token = uploads.create_slot(w.store, A, w.room, "Claude", "a.txt", "text/plain", 4)
+    monkeypatch.setattr(w.files, "free", lambda: uploads.DISK_KEEP + 100)
+    w.files.busy["another"] = 97
+    with pytest.raises(Invalid, match="disk space"):
+        asyncio.run(uploads.receive(w.store, w.files, token, None))

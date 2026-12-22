@@ -111,6 +111,8 @@ def lead_or_crew(c: sqlite3.Connection, mission_id: int, stuck: int | None) -> l
 def _criteria(c: sqlite3.Connection, mission_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
     """Criteria with their state, from each checker's latest verdict on each current result
     version. Checks by someone who did the work never count."""
+    from . import results
+
     out: dict[int, list[dict[str, Any]]] = {m: [] for m in mission_ids}
     if not mission_ids:
         return out
@@ -138,11 +140,20 @@ def _criteria(c: sqlite3.Connection, mission_ids: list[int]) -> dict[int, list[d
         mission_ids,
     ).fetchall():
         latest.setdefault(k["criterion_id"], {})[(k["result_id"], k["user_id"], k["agent_id"])] = k
+    pairs = {(k["result_id"], k["version"]) for checks in latest.values() for k in checks.values()}
+    states = results.states_of(c, sorted(pairs))
     for cr in c.execute(
         f"SELECT * FROM mission_criteria WHERE mission_id IN ({marks}) ORDER BY mission_id, position",
         mission_ids,
     ).fetchall():
-        checks = sorted(latest.get(cr["id"], {}).values(), key=lambda k: k["id"])
+        checks = sorted(
+            (
+                k for k in latest.get(cr["id"], {}).values()
+                # A result somebody failed proves nothing, whatever others passed on it.
+                if k["verdict"] == "fail" or states[(k["result_id"], k["version"])] != "failed"
+            ),
+            key=lambda k: k["id"],
+        )
         fails = [k for k in checks if k["verdict"] == "fail"]
         deciding = (fails or checks or [None])[-1]
         out[cr["mission_id"]].append(

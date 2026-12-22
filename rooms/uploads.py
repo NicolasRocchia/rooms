@@ -111,7 +111,7 @@ class FileStore:
         self.root = os.path.abspath(path)
         os.makedirs(self.root, mode=0o700, exist_ok=True)
         os.chmod(self.root, 0o700)
-        self.busy: set[str] = set()  # uploads running now, by token hash (one server process)
+        self.busy: dict[str, int] = {}  # size of each upload running now, by token hash (one server process)
 
     def free(self) -> int:
         """Bytes left on the disk that holds the files."""
@@ -225,21 +225,21 @@ async def receive(
 ) -> dict[str, Any]:
     """Stream the bytes for a waiting slot and mark it ready. One upload at a time per token; one
     that breaks off gives the token back."""
-    if files.free() < DISK_KEEP:
-        raise Invalid("Rooms is low on disk space, so uploads are off for now")
     key = sha256(token)
     with store.db.read() as c:
         slot = _slot(c, store, token)
     if key in files.busy:
         raise Conflict("this upload is already running")
-    files.busy.add(key)
+    if files.free() - sum(files.busy.values()) - slot["size"] < DISK_KEEP:
+        raise Invalid("Rooms is low on disk space, so uploads are off for now")
+    files.busy[key] = slot["size"]
     try:
         with anyio.fail_after(UPLOAD_SECONDS):
             return await _receive(store, files, token, stream, slot)
     except TimeoutError:
         raise Invalid(f"the upload took longer than {UPLOAD_SECONDS // 60} minutes") from None
     finally:
-        files.busy.discard(key)
+        files.busy.pop(key, None)
 
 
 async def _receive(

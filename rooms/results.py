@@ -10,6 +10,7 @@ import base64
 import json
 import re
 import sqlite3
+import threading
 from collections.abc import Sequence
 from typing import Any
 from urllib.parse import urlsplit
@@ -23,7 +24,8 @@ SECTION_MAX = 6000
 NOTE_MAX = 600
 HOW_MAX = 1000
 HTML_MAX = 512 * 1024
-INLINE_MAX = 15 * 1024 * 1024
+INLINE_MAX = 4 * 1024 * 1024  # a report is built in memory, on a server with 256 MB
+_RENDER = threading.Lock()  # one report is built at a time
 FILES_MAX = 20
 CAPTION_MAX = 200
 LINKS_MAX = 10
@@ -98,8 +100,25 @@ def state_of(c: sqlite3.Connection, result_id: str, version: int) -> str:
     return _state(_verdicts(c, [(result_id, version)]).get((result_id, version), []))[0]
 
 
+def states_of(c: sqlite3.Connection, pairs: Sequence[tuple[str, int]]) -> dict[tuple[str, int], str]:
+    found = _verdicts(c, pairs) if pairs else {}
+    return {pair: _state(found.get(pair, []))[0] for pair in pairs}
+
+
+def finished(c: sqlite3.Connection, result_id: str) -> bool:
+    """True when the result belongs to a completed mission: its proof must not change any more."""
+    return bool(
+        c.execute(
+            "SELECT 1 FROM results r JOIN missions m ON m.id = r.mission_id WHERE r.id = ? AND m.status = 'done'",
+            (result_id,),
+        ).fetchone()
+    )
+
+
 def can_check(c: sqlite3.Connection, result_id: str, actor: work.Actor) -> str | None:
     """None when `actor` may check this result, else why not."""
+    if finished(c, result_id):
+        return "its mission is done, so its proof is final"
     if actor.is_person:
         published = c.execute(
             "SELECT 1 FROM result_versions WHERE result_id = ? AND user_id = ? AND agent_id IS NULL",
@@ -164,11 +183,6 @@ def _cards(
             }
         )
     return out
-
-
-def card(c: sqlite3.Connection, row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
-    """The card for a `results` row."""
-    return _cards(c, "r.id = ?", (row["id"],))[0]
 
 
 def cards_for_mission(c: sqlite3.Connection, mission_id: int) -> list[dict[str, Any]]:
@@ -384,7 +398,8 @@ def report_html(
                 pass
         return f'{match[1]}"{uri}"'
 
-    html = _SRC.sub(inline, html)
+    with _RENDER:
+        html = _SRC.sub(inline, html)
     return html if re.search(r"<!doctype\s|<html[\s>]", html[:2000], re.IGNORECASE) else _WRAP.format(html)
 
 

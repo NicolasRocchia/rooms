@@ -176,7 +176,8 @@ def test_status_words():
     assert "Check failed by Claude, your agent" in pages["failed"]
     assert "Not checked yet" in pages["results"]
     assert "Verified by Grok, same person&#x27;s agent" in pages["results"]
-    assert "Nothing reported as failing" in pages["failed"]
+    assert 'data-k="how" open' in pages["failed"]  # a failed check is never hidden
+    assert 'data-k="how" open' not in pages["result"]
     assert "Old version." in pages["old"] and "Old version." not in pages["result"]
 
 
@@ -209,7 +210,7 @@ def test_check_form_only_when_allowed_on_the_current_version():
 
 def test_mission_finish_and_limits():
     pages = all_pages()
-    assert "Still missing" in pages["mission"] and "Task &quot;Add tips&quot; is not done" in pages["mission"]
+    assert "Ready to finish" not in pages["mission"] and "Add tips" in pages["mission"]
     assert "/complete" not in pages["mission"] and "/complete" in pages["ready"]
     assert "/limits" in pages["mission"] and "/limits" not in pages["ready"]
     done = w.render_mission({**f.READY, "status": "done"}, f.ROOM, f.ME, f.CSRF, f.NOW, True, [])

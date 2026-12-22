@@ -25,25 +25,26 @@ POLL_HOLD = 20.0
 WORK_CSS = """
 :root{--w-ok:#17713f;--w-warn:#fff3bf}
 @media (prefers-color-scheme: dark){:root{--w-ok:#63d394;--w-warn:#3a3115}}
-body.work .top,body.work main{max-width:880px}
+body.work .top,body.work main{max-width:680px}
+body.work{background-image:none}
 body.work main{overflow-wrap:anywhere;padding-bottom:80px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);
 white-space:nowrap;border:0}
-.w-tabs{display:flex;gap:24px;margin:8px 0 0;border-bottom:1.5px solid var(--ink)}
+.w-tabs{display:flex;gap:24px;margin:8px 0 0;border-bottom:1px solid var(--line)}
 .w-tabs a{display:inline-flex;align-items:center;min-height:44px;padding:0 2px;font-weight:600;font-size:.95rem;
-color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1.5px}
+color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}
 .w-tabs a:hover{color:var(--ink)}
 .w-tabs a[aria-current]{color:var(--ink);border-bottom-color:var(--pkd)}
 body.room .w-tabs{margin:0;border-bottom-color:var(--line)}
 .w-room{margin:18px 0 0;font-size:2.1rem;font-weight:800;letter-spacing:-.035em;line-height:1.08}
-.w-crumb{margin:14px 0 0;font-weight:700;font-size:1.05rem}
-.w-crumb a{display:inline-flex;align-items:center;min-height:32px;text-decoration:none}
+.w-crumb{margin:14px 0 0;font-size:.92rem}
+.w-crumb a{display:inline-flex;align-items:center;gap:8px;color:var(--muted);min-height:32px;text-decoration:none}
 .w-crumb a:hover{text-decoration:underline}
-.w-title{margin:28px 0 8px;font-size:2rem;font-weight:800;letter-spacing:-.035em;line-height:1.14}
-.w-h{margin:0 0 12px;font-size:.74rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+.w-title{margin:16px 0 10px;font-size:2rem;font-weight:800;letter-spacing:-.035em;line-height:1.14}
+.w-h{margin:0 0 8px;font-size:1.05rem;font-weight:700;letter-spacing:-.01em}
 .w-h3{margin:20px 0 4px;font-size:.92rem;font-weight:700;letter-spacing:0}
 .w-sec{margin-top:40px}
-.w-sec-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.w-sec-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
 .w-sec-head .w-h{margin:0}
 .w-more{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:.85rem;font-weight:600}
 .w-meta{font-size:.84rem;color:var(--muted);margin:4px 0 0}
@@ -54,15 +55,11 @@ body.room .w-tabs{margin:0;border-bottom-color:var(--line)}
 .w-list>li:first-child{border-top:0;padding-top:0}
 .w-box{background:var(--paper);border:1.5px solid var(--ink);border-radius:12px;padding:18px 20px}
 .w-warn{background:var(--w-warn);border:2px solid var(--yld);border-radius:12px;padding:16px 20px}
-.w-grid{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:0 48px;align-items:start}
-.w-grid>*{min-width:0}
-.w-side{border-left:1px solid var(--line);padding-left:24px;margin-top:40px;align-self:stretch}
-.w-side .w-sec:first-child{margin-top:0}
-.w-side .w-sec{margin-top:32px}
-.w-read{max-width:720px}
-.w-title,.w-hero h3,.w-q{text-wrap:balance}
+.w-title,.w-q{text-wrap:balance}
 .w-state{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:.84rem;line-height:1.35}
 .w-state svg{flex:none}
+.w-by{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:.84rem;color:var(--muted)}
+.w-report{margin-top:20px}
 .w-verified{color:var(--w-ok)}.w-failed{color:var(--danger)}.w-unchecked{color:var(--muted);font-weight:600}
 .w-paused{margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .w-paused p{margin:0}
@@ -74,37 +71,37 @@ body.room .w-tabs{margin:0;border-bottom-color:var(--line)}
 .w-ask label,.w-form label,.w-form legend{color:var(--ink);font-weight:600}
 .w-ask textarea{min-height:72px;background:var(--paper);border-color:var(--ink)}
 .w-ask button{margin-top:10px}
-.w-quick{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.w-quick{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.w-ask .w-fold{margin:6px 0 -8px}
+.w-ask .w-fold[open]{margin-bottom:0}
+.w-ask .w-fold summary{color:var(--muted)}
 .w-quick button{margin:0}
-.w-hero{position:relative;background:var(--paper);border:1.5px solid var(--ink);border-radius:14px;
-box-shadow:4px 4px 0 var(--ink);overflow:hidden}
-.w-hero img{display:block;width:100%;height:220px;object-fit:cover;object-position:top;border-bottom:1.5px solid var(--ink)}
-.w-hero-text{padding:16px 20px 18px}
-.w-hero h3{margin:8px 0 4px;font-size:1.35rem;letter-spacing:-.025em;line-height:1.25}
-.w-hero p{margin:4px 0}
 .w-hit{text-decoration:none}
 .w-hit::after{content:"";position:absolute;inset:0}
-.w-hero:hover h3 a,.w-row:hover .w-name{text-decoration:underline;text-underline-offset:4px}
-.w-hero:focus-within{outline:2px solid var(--pkd);outline-offset:6px}
-.w-rows{margin-top:16px}
+.w-row:hover .w-name{text-decoration:underline;text-underline-offset:4px}
+.w-rows{margin:0}
 .w-rows>li{padding:0}
 .w-rows>li:first-child .w-row{padding-top:4px}
-.w-row{display:block;padding:12px 0;text-decoration:none;min-height:44px}
+.w-row{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 12px;padding:12px 0;text-decoration:none;min-height:44px}
 .w-row .w-name{display:block;font-weight:700;line-height:1.35}
-.w-row .w-sub{display:flex;gap:4px 14px;flex-wrap:wrap;align-items:center;margin-top:4px;font-size:.82rem;color:var(--muted)}
+.w-row .w-ic{margin-top:3px;line-height:0}
+.w-row .w-sub{display:block;margin-top:2px;font-size:.84rem;color:var(--muted)}
 .w-mission{position:relative}
 .w-mission h3{margin:0;font-size:1.08rem;letter-spacing:-.015em;line-height:1.35}
 .w-mission:hover h3 a{text-decoration:underline;text-underline-offset:4px}
-.w-mission .w-goal{color:var(--muted);font-size:.9rem;margin:2px 0 8px;display:-webkit-box;-webkit-line-clamp:1;
--webkit-box-orient:vertical;overflow:hidden}
-.w-prog{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:.82rem;color:var(--muted)}
-.w-bar{display:flex;gap:3px;width:132px;flex:none}
-.w-bar i{flex:1;height:8px;border:1.5px solid var(--ink);border-radius:3px}
-.w-bar i.on{background:var(--ink)}
-.w-flags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.w-flag{font-size:.78rem;font-weight:700;padding:1px 9px;border-radius:99px;background:var(--w-warn);
-border:1.5px solid var(--yld)}
-.w-sec>details,.w-fold{margin-top:8px}
+.w-wait{color:var(--ink);font-weight:600}
+.w-sec>details{margin-top:4px}
+.w-folds{margin-top:44px;border-bottom:1px solid var(--line)}
+.w-folds>details{border-top:1px solid var(--line)}
+.w-folds>details[open]{padding-bottom:18px}
+.w-folds>details>summary{display:flex;align-items:center;font-weight:600;list-style:none}
+.w-folds>details>summary::-webkit-details-marker{display:none}
+.w-folds>details>summary::after{content:"";width:7px;height:7px;margin:0 4px 0 auto;border:solid var(--muted);
+border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.w-folds>details[open]>summary::after{transform:rotate(-135deg)}
+.w-folds>details>summary span{font-weight:400;color:var(--muted);margin-left:6px}
+.w-folds>details>.w-h3:first-of-type{margin-top:4px}
+.w-sub-h{margin:20px 0 4px;font-size:.92rem;font-weight:700}
 .w-sec summary,.w-fold summary{min-height:44px;display:list-item;padding:10px 0;font-size:.9rem}
 summary:focus-visible,video:focus-visible,iframe:focus-visible{outline:2px solid var(--pkd);outline-offset:2px}
 .w-new{margin-top:12px}
@@ -119,7 +116,7 @@ summary:focus-visible,video:focus-visible,iframe:focus-visible{outline:2px solid
 .w-agent span.w-on,.w-agent span.w-doing{display:block;font-size:.8rem;color:var(--muted)}
 .w-agent .dot{margin-right:5px;width:7px;height:7px}
 .w-agent span.w-doing{color:var(--ink)}
-.w-side .w-note{font-size:.78rem;color:var(--muted);margin:10px 0 0}
+.w-note{font-size:.78rem;color:var(--muted);margin:10px 0 0}
 .w-mem{font-size:.86rem}
 .w-mem .w-h3{margin:10px 0 2px;font-size:.82rem}
 .w-acts{font-size:.83rem}
@@ -134,7 +131,6 @@ summary:focus-visible,video:focus-visible,iframe:focus-visible{outline:2px solid
 .w-prose>*:last-child{margin-bottom:0}
 .w-part{margin-top:32px}
 .w-part>h2,.w-checks>h2{font-size:1.15rem;margin:0 0 8px}
-.w-part.w-bad{border-left:4px solid var(--yld);padding-left:16px}
 .w-banner{margin-top:16px}
 .w-banner p{margin:0}
 .w-checks{margin-top:32px}
@@ -154,20 +150,19 @@ border-radius:99px;font-weight:600;list-style:none;background:var(--paper)}
 .w-hint{display:block;font-size:.8rem;color:var(--muted);font-weight:400;margin:0 0 6px}
 .w-actions{display:flex;gap:10px;flex-wrap:wrap}
 button.w-ghost{background:var(--paper);color:var(--ink)}
-.w-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px;margin:12px 0 0}
+.w-gallery>figure:first-child{grid-column:1/-1}
+.w-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,45%),1fr));gap:12px;margin:24px 0 0}
 .w-gallery figure{margin:0;min-width:0}
-.w-gallery figure:has(video){grid-column:1/-1}
 .w-gallery img,.w-gallery video{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;background:var(--soft);
 border:1.5px solid var(--ink);border-radius:8px}
+.w-gallery>figure:not(:first-child) figcaption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .w-gallery figcaption{font-size:.84rem;color:var(--muted);margin-top:6px}
 .w-dl{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;text-decoration:none}
 .w-dl b{font-weight:600;text-decoration:underline;text-underline-offset:4px;min-width:0}
 .w-dl span{color:var(--muted);font-size:.82rem;white-space:nowrap}
 .w-frame{display:block;width:100%;height:70vh;border:1.5px solid var(--ink);border-radius:8px;background:#fff}
-.w-details{margin-top:48px;border-top:1.5px solid var(--ink);padding-top:8px;font-size:.9rem}
-.w-details .w-h3{margin-top:16px}
-.w-details a:not(.w-row){display:inline-block;padding:4px 0}
-.w-danger{margin-top:48px}
+.w-folds a.w-in{display:inline-block;padding:4px 0}
+.w-danger{margin-top:20px}
 .w-danger summary{color:var(--danger);font-weight:600;min-height:44px;padding:10px 0;font-size:.9rem}
 .w-danger form{max-width:460px}
 button.w-red{background:var(--danger);border-color:var(--danger);color:var(--on-ink)}
@@ -175,17 +170,13 @@ button.w-red{background:var(--danger);border-color:var(--danger);color:var(--on-
 .w-crit .w-state{font-size:.8rem}
 .w-crit svg{margin-top:3px}
 .w-fresh{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;box-shadow:3px 3px 0 var(--pkd)}
-@media (max-width:760px){
-.w-grid{grid-template-columns:minmax(0,1fr)}
-.w-side{border-left:0;padding-left:0;border-top:1.5px solid var(--ink);padding-top:28px;margin-top:48px}}
 @media (max-width:640px){
 .w-room{font-size:1.7rem;margin-top:8px}
 .w-title{font-size:1.6rem;margin-top:22px}
 .w-sec{margin-top:32px}
-.w-hero img{height:168px}
-.w-hero-text,.w-box,.w-warn{padding-left:16px;padding-right:16px}
-.w-crumb a,.w-more,.w-details a:not(.w-row){min-height:44px}
-.w-more,.w-details a:not(.w-row){display:inline-flex;align-items:center}
+.w-box,.w-warn{padding-left:16px;padding-right:16px}
+.w-crumb a,.w-more,.w-folds a.w-in{min-height:44px}
+.w-more,.w-folds a.w-in{display:inline-flex;align-items:center}
 .w-form .check{min-height:44px}}
 @media (prefers-reduced-motion: reduce){.w-tabs a,.w-fresh{transition:none}}
 """
@@ -406,7 +397,7 @@ def _state(state: str, words: str) -> str:
     return f'<span class="w-state w-{state}">{ICONS[state]}<span>{e(words)}</span></span>'
 
 
-def _verdict_words(card: dict[str, Any], me: dict[str, Any], same_person: bool = False) -> str:
+def _verdict_words(card: dict[str, Any], me: dict[str, Any], same_person: bool = False, role: bool = True) -> str:
     state, checker = card.get("state"), card.get("checked_by")
     if state == "unchecked" or state not in ICONS:
         return "Not checked yet"
@@ -417,7 +408,7 @@ def _verdict_words(card: dict[str, Any], me: dict[str, Any], same_person: bool =
         same = "same person's agent" if checker.get("kind") == "agent" else "same person as the author"
         name = checker.get("name")
         return f"{words} by {name}, {same}"
-    return f"{words} by {_who(checker, me)}"
+    return f"{words} by {_who(checker, me, role=role)}"
 
 
 def _url(room_id: str, *parts: Any) -> str:
@@ -435,11 +426,9 @@ def room_tabs(room_id: str, active: str, current: str = "page") -> str:
 
 
 def _sub_head(room: dict[str, Any]) -> str:
-    """Header of the pages below the Overview: room name, tabs, paused state."""
-    return (
-        f'<p class="w-crumb"><a href="{e(_url(room["id"], "overview"))}">{e(room["name"])}</a></p>'
-        + room_tabs(room["id"], "overview", "true")
-    )
+    """Header of the pages below the Overview: one way back."""
+    href = e(_url(room["id"], "overview"))
+    return f'<p class="w-crumb"><a href="{href}"><span aria-hidden="true">←</span>{e(room["name"])}</a></p>'
 
 
 def _paused(room: dict[str, Any], csrf: str) -> str:
@@ -461,21 +450,28 @@ def _section(key: str, title: str, inner: str, extra: str = "", cls: str = "w-se
     return f'<section class="{cls}" aria-labelledby="w-{key}">{head}{inner}</section>'
 
 
-def _fold(key: str, summary: str, inner: str, cls: str = "w-fold") -> str:
-    return f'<details class="{cls}" data-k="{e(key)}"><summary>{summary}</summary>{inner}</details>'
+def _fold(key: str, summary: str, inner: str, cls: str = "w-fold", is_open: bool = False) -> str:
+    return f'<details class="{cls}" data-k="{e(key)}"{" open" if is_open else ""}><summary>{summary}</summary>{inner}</details>'
+
+
+def _folds(*parts: str) -> str:
+    """The quiet list at the end of a page: everything worth keeping, one tap away."""
+    inner = "".join(parts)
+    return f'<div class="w-folds">{inner}</div>' if inner else ""
 
 
 # ---- results ------------------------------------------------------------
 
 
 def _result_row(card: dict[str, Any], me: dict[str, Any], now: int, room_name: bool = False) -> str:
-    where = f"<span>{e(card.get('room_name'))}</span>" if room_name else ""
+    """One line per result: the icon carries the state, the words stay quiet."""
+    state = card["state"] if card.get("state") in ICONS else "unchecked"
+    where = f"{e(card.get('room_name'))}, " if room_name else ""
     return (
         f'<li><a class="w-row" href="{e(_url(card["room"], "results", card["id"]))}">'
-        f'<span class="w-name">{e(card["title"])}</span><span class="w-sub">'
-        f"{_state(card['state'], _verdict_words(card, me))}{where}"
-        f"<span>{e(_who(card.get('by'), me, role=False))}, {_ago(card.get('updated_at') or card.get('at'), now)}"
-        "</span></span></a></li>"
+        f'<span class="w-ic w-{state}">{ICONS[state]}</span><span><span class="w-name">{e(card["title"])}</span>'
+        f'<span class="w-sub">{e(_verdict_words(card, me, role=False))}, {where}'
+        f"{_ago(card.get('updated_at') or card.get('at'), now)}</span></span></a></li>"
     )
 
 
@@ -486,22 +482,7 @@ def result_strip(cards: list[dict[str, Any]], me: dict[str, Any] | None = None, 
     me = me or {}
     now = int(datetime.now(UTC).timestamp()) if now is None else now
     rows = "".join(_result_row(c, me, now, room_name=True) for c in cards)
-    return _section("latest", "Latest results", f'<div class="w-box"><ul class="w-list w-rows" '
-                    f'style="margin:0">{rows}</ul></div>')
-
-
-def _hero(card: dict[str, Any], me: dict[str, Any], now: int) -> str:
-    img = ""
-    if card.get("thumb"):
-        img = f'<img src="{e(_url(card["room"], "files", card["thumb"]))}" alt="" loading="lazy">'
-    summary = f"<p>{e(card['summary'])}</p>" if card.get("summary") else ""
-    return (
-        f'<article class="w-hero">{img}<div class="w-hero-text">'
-        f"{_state(card['state'], _verdict_words(card, me))}"
-        f'<h3><a class="w-hit" href="{e(_url(card["room"], "results", card["id"]))}">{e(card["title"])}</a></h3>'
-        f"{summary}<p class=\"w-meta\">{e(_who(card.get('by'), me))}, "
-        f"{_ago(card.get('updated_at') or card.get('at'), now)}</p></div></article>"
-    )
+    return _section("latest", "Latest results", f'<ul class="w-list w-rows">{rows}</ul>')
 
 
 # ---- asks, missions, team ------------------------------------------------
@@ -514,23 +495,26 @@ def _ask_card(ask: dict[str, Any], me: dict[str, Any], csrf: str, now: int, back
     if ask.get("mission") and back != _url(ask["room"], "missions", ask["mission"]["id"]):
         href = _url(ask["room"], "missions", ask["mission"]["id"])
         about = f' about <a href="{e(href)}">{e(ask["mission"]["title"])}</a>'
-    quick, label, send = "", "Your answer", ""
+    tried = f'<p class="w-tried"><strong>Already tried:</strong> {e(ask.get("tried"))}</p>'
+    words = (
+        f'<label for="answer-{aid}">Your answer</label>'
+        f'<textarea id="answer-{aid}" name="answer" maxlength="2000" rows="2" required></textarea>'
+        '<p class="w-meta">Only you and your agents see the answer.</p>'
+    )
     if ask.get("kind") == "permission":  # most of these need one word
-        quick = (
+        body = (
             '<div class="w-quick"><button type="submit" name="quick" value="yes" formnovalidate>Yes, go ahead</button>'
             '<button type="submit" name="quick" value="no" class="ghost" formnovalidate>No</button></div>'
+            + _fold(f"ask-{aid}", "Details, or answer in words",
+                    f'{tried}{words}<button type="submit" class="ghost">Send</button>')
         )
-        label, send = "Or answer in your own words", ' class="ghost"'
+    else:
+        body = f'{tried}{words}<button type="submit">Send</button>'
     return (
-        f'<div class="w-warn w-ask"><p class="w-meta">{e(agent.get("name"))} asks{about}, {_ago(ask.get("at"), now)}</p>'
+        f'<div class="w-warn w-ask"><p class="w-meta">{e(agent.get("name"))} asks{about}</p>'
         f'<p class="w-q">{e(ask["question"])}</p>'
-        f'<p class="w-tried"><strong>Already tried:</strong> {e(ask.get("tried"))}</p>'
         f'<form method="post" action="{e(_url(ask["room"], "asks", aid, "answer"))}">{csrf}'
-        f'<input type="hidden" name="next" value="{e(back)}">'
-        f'{quick}<label for="answer-{aid}">{label}</label>'
-        f'<textarea id="answer-{aid}" name="answer" maxlength="2000" rows="2" required></textarea>'
-        f'<p class="w-meta">Only you and your agents see the answer.</p>'
-        f'<button type="submit"{send}>Send</button></form></div>'
+        f'<input type="hidden" name="next" value="{e(back)}">{body}</form></div>'
     )
 
 
@@ -555,38 +539,26 @@ def _asks(
     return mine, f'<div class="w-waiting">{others}</div>' if others else ""
 
 
-def _progress(met: int, total: int) -> str:
-    bar = "".join(f'<i class="{"on" if i < met else ""}"></i>' for i in range(total))
-    return (
-        f'<span class="w-bar" aria-hidden="true">{bar}</span>'
-        f"<span>{met} of {total} {'criterion' if total == 1 else 'criteria'} met</span>"
-    )
-
-
 def _mission_item(m: dict[str, Any], me: dict[str, Any], now: int) -> str:
-    active = m.get("status") == "active"
-    flags = []
-    if active:
-        if m.get("tasks_blocked"):
-            n = m["tasks_blocked"]
-            flags.append(f"{n} task{'' if n == 1 else 's'} blocked")
-        if m.get("stalled"):
-            flags.append("Stalled")
-        if m.get("open_asks"):
-            flags.append("Waiting for an answer")
-    if active:
-        tail = f"<span>Lead: {e(_who(m['lead'], me))}</span>" if m.get("lead") else "<span>No lead</span>"
+    """Title, how far it is, and only the one thing that holds it up."""
+    if m.get("status") == "active":
+        total = int(m.get("criteria_total", 0))
+        words = f"{int(m.get('criteria_met', 0))} of {total} {'criterion' if total == 1 else 'criteria'} met"
+        n = m.get("tasks_blocked")
+        held = (
+            "waiting for an answer" if m.get("open_asks")
+            else f"{n} task{'' if n == 1 else 's'} blocked" if n
+            else "stalled" if m.get("stalled")
+            else "no lead" if not m.get("lead")
+            else ""
+        )
+        if held:
+            words += f', <span class="w-wait">{held}</span>'
     else:
-        word = "Stopped" if m.get("status") == "stopped" else "Completed"
-        tail = f"<span>{word} {_ago(m.get('closed_at'), now)}</span>"
-    note = m.get("goal") if active else (m.get("outcome") or m.get("goal"))
-    flag_html = "".join(f'<span class="w-flag">{f}</span>' for f in flags)
+        words = f"{'Stopped' if m.get('status') == 'stopped' else 'Completed'} {_ago(m.get('closed_at'), now)}"
     return (
         f'<li class="w-mission"><h3><a class="w-hit" href="{e(_url(m["room"], "missions", m["id"]))}">'
-        f'{e(m["title"])}</a></h3><p class="w-goal">{e(note)}</p>'
-        f'<div class="w-prog">{_progress(m.get("criteria_met", 0), m.get("criteria_total", 0))}{tail}</div>'
-        + (f'<div class="w-flags">{flag_html}</div>' if flags else "")
-        + "</li>"
+        f'{e(m["title"])}</a></h3><p class="w-meta">{words}</p></li>'
     )
 
 
@@ -658,7 +630,7 @@ def _memory(memory: dict[str, Any] | None) -> str:
         for key, title in (("decided", "Decided"), ("open", "Open"))
         if memory and (memory.get(key) or "").strip()
     )
-    return _section("memory", "Room memory", f'<div class="w-mem">{parts}</div>') if parts else ""
+    return _fold("memory", "Room memory", f'<div class="w-mem">{parts}</div>') if parts else ""
 
 
 # ---- pages ---------------------------------------------------------------
@@ -675,7 +647,7 @@ def render_overview(ov: dict[str, Any], me: dict[str, Any], csrf: str, now: int)
     new_mission = f'<a class="w-more" href="{e(_url(rid, "missions", "new"))}">New mission</a>'
     main: list[str] = []
     if mine:
-        main.append(_section("needs", "Needs you", mine))
+        main.append(f'<section class="w-sec" aria-label="Needs you">{mine}</section>')
     main.append(others)
     if not results and not missions:
         prompt = (
@@ -693,11 +665,11 @@ def render_overview(ov: dict[str, Any], me: dict[str, Any], csrf: str, now: int)
     else:
         total = ov.get("results_total", len(results))
         more = ""
-        if total > 1:
+        if total > 3:
             more = f'<a class="w-more" href="{e(_url(rid, "results"))}">All results ({int(total)})</a>'
         if results:
-            rows = "".join(_result_row(c, me, now) for c in results[1:4])
-            inner = _hero(results[0], me, now) + (f'<ul class="w-list w-rows">{rows}</ul>' if rows else "")
+            rows = "".join(_result_row(c, me, now) for c in results[:3])
+            inner = f'<ul class="w-list w-rows">{rows}</ul>'
         else:
             inner = '<p class="w-quiet">No results yet. They show up here when an agent publishes one.</p>'
         main.append(_section("results", "Results", inner, more))
@@ -709,15 +681,17 @@ def render_overview(ov: dict[str, Any], me: dict[str, Any], csrf: str, now: int)
             items = "".join(_mission_item(m, me, now) for m in closed)
             inner += _fold("closed", f"Finished ({len(closed)})", f'<ul class="w-list">{items}</ul>')
         main.append(_section("missions", "Missions", inner, new_mission))
-    side = (
-        _section("team", "Team", _team(ov.get("team") or [], me, now))
-        + _memory(ov.get("memory"))
-        + _section("activity", "Activity", _events(ov.get("activity") or [], me, now))
+    team = ov.get("team") or []
+    on = sum(1 for a in team if a.get("reach") == "listening")
+    more = _folds(
+        _fold("team", f"Team <span>{on} of {len(team)} listening</span>", _team(team, me, now)),
+        _memory(ov.get("memory")),
+        _fold("activity-all", "Activity", _events(ov.get("activity") or [], me, now)),
     )
     return (
         f'<div id="w-root" data-poll="{e(_url(rid, "overview", "poll"))}" data-last="{int(ov.get("last_event", 0))}">'
         f'<h1 class="w-room">{e(room["name"])}</h1>{room_tabs(rid, "overview")}{_paused(room, csrf)}'
-        f'<div class="w-grid"><div>{"".join(main)}</div><div class="w-side">{side}</div></div></div>'
+        f'{"".join(main)}{more}</div>'
     )
 
 
@@ -842,59 +816,46 @@ def render_result(
     )
     status = _state(result["state"], _verdict_words(result, me, same))
     out.append(
-        f'<h1 class="w-title">{e(result["title"])}</h1>{status}'
+        f'<h1 class="w-title">{e(result["title"])}</h1><div class="w-by">{status}'
+        f'<span>Made by {e(_who(result.get("by"), me))}, {_ago(result.get("at"), now)}</span></div>'
         f'<p class="w-lead">{e(result.get("summary"))}</p>'
-        f'<p class="w-meta">Published by {e(_who(result.get("by"), me))}, {_ago(result.get("at"), now)}'
-        + (f". Version {version}" if len(versions) > 1 else "")
-        + "</p>"
     )
-    if frame_src:
-        out.append('<p><a class="btn" href="#w-report">Read the report</a></p>')
-    gallery, downloads = _files(rid, result.get("files") or [])
-    if gallery:
-        out.append(_part("media", "See it", gallery))
-    for key, title, field in (("changed", "What changed", "changed"), ("why", "Why", "why")):
-        if (result.get(field) or "").strip():
-            out.append(_part(key, title, f'<div class="w-prose">{prose(result[field])}</div>'))
-    failed = (result.get("failed") or "").strip()
-    out.append(
-        _part(
-            "failed",
-            "What failed",
-            f'<div class="w-prose">{prose(failed)}</div>'
-            if failed
-            else '<p class="w-quiet">Nothing reported as failing.</p>',
-            "w-bad" if failed else "",
-        )
-    )
-    verified = (result.get("verified") or "").strip()
-    out.append(
-        _part(
-            "how",
-            "How it was verified",
-            f'<p class="w-meta">The author’s own account, not an independent check.</p><div class="w-prose">'
-            f"{prose(verified)}</div>"
-            if verified
-            else '<p class="w-quiet">The author did not say.</p>',
-        )
-    )
-    items = "".join(_check_item(c, rid, me, now) for c in checks)
-    inner = f'<ul class="w-list">{items}</ul>' if items else '<p class="w-quiet">Nobody else has tried it yet.</p>'
-    if can_check is None and current:
-        inner += _check_form(result, csrf, criteria or [])
-    out.append(_part("checks", "Independent checks", inner, "w-checks"))
-    if downloads:
-        out.append(_part("files", "Files", downloads))
     if frame_src:
         out.append(
-            _part(
+            _fold(
                 "report",
-                "Report",
+                "Read the report",
                 f'<iframe class="w-frame" sandbox="" referrerpolicy="no-referrer" src="{e(frame_src)}" '
                 f'title="Report: {e(result["title"])}"></iframe>'
                 f'<a class="w-more" href="{e(frame_src)}">Open full page</a>',
+                "w-fold w-button w-report",
             )
         )
+    gallery, downloads = _files(rid, result.get("files") or [])
+    out.append(gallery)
+    if (result.get("changed") or "").strip():
+        out.append(_part("changed", "What changed", f'<div class="w-prose">{prose(result["changed"])}</div>'))
+    if (result.get("failed") or "").strip():
+        out.append(_part("failed", "What failed", f'<div class="w-prose">{prose(result["failed"])}</div>'))
+    if downloads:
+        out.append(_part("files", "Files", downloads))
+
+    form = _check_form(result, csrf, criteria or []) if can_check is None and current else ""
+    if form and result.get("state") == "unchecked":
+        out.append(form)  # the one thing left to do here
+        form = ""
+    items = "".join(_check_item(c, rid, me, now) for c in checks)
+    verified = (result.get("verified") or "").strip()
+    how = (
+        (f'<ul class="w-list">{items}</ul>' if items else '<p class="w-quiet">Nobody else has tried it yet.</p>')
+        + form
+        + '<h3 class="w-sub-h">What the author says</h3>'
+        + (f'<div class="w-prose">{prose(verified)}</div>' if verified else '<p class="w-quiet">Nothing.</p>')
+    )
+    folds = []
+    if (result.get("why") or "").strip():
+        folds.append(_fold("why", "Why", f'<div class="w-prose">{prose(result["why"])}</div>'))
+    folds.append(_fold("how", "How it was checked", how, is_open=result.get("state") == "failed"))
 
     details: list[str] = []
     links = "".join(
@@ -909,7 +870,7 @@ def render_result(
     if result.get("mission"):
         m = result["mission"]
         details.append(
-            f'<h3 class="w-h3">Mission</h3><a href="{e(_url(rid, "missions", m["id"]))}">{e(m["title"])}</a>'
+            f'<h3 class="w-h3">Mission</h3><a class="w-in" href="{e(_url(rid, "missions", m["id"]))}">{e(m["title"])}</a>'
         )
     if result.get("tasks"):
         tasks = "".join(f'<li style="border:0;padding:2px 0">{e(t["title"])}</li>' for t in result["tasks"])
@@ -917,7 +878,7 @@ def render_result(
     source = result.get("source_message")
     if source:
         details.append(
-            f'<p><a href="{e(_url(rid))}#m{int(source["id"])}">Started from this message</a></p>'
+            f'<p><a class="w-in" href="{e(_url(rid))}#m{int(source["id"])}">Started from this message</a></p>'
             if source.get("available")
             else '<p class="w-quiet">The chat message has expired.</p>'
         )
@@ -936,13 +897,8 @@ def render_result(
                 f'<span class="w-meta">{e(_who(v.get("by"), me, role=False))}, {_ago(v.get("at"), now)}</span></li>'
             )
         details.append(f'<h3 class="w-h3">Version history</h3><ul class="w-list">{"".join(rows)}</ul>')
-    if details:
-        out.append(
-            '<section class="w-details" aria-labelledby="w-details"><h2 class="sr-only" id="w-details">Details</h2>'
-            f"{''.join(details)}</section>"
-        )
     if can_delete:
-        out.append(
+        details.append(
             _fold(
                 "delete",
                 "Delete this result",
@@ -952,7 +908,10 @@ def render_result(
                 "w-danger",
             )
         )
-    out.append("</article>")
+    if details:
+        extra = f" <span>version {version}</span>" if len(versions) > 1 else ""
+        folds.append(_fold("details", f"Details{extra}", "".join(details)))
+    out.append(_folds(*folds) + "</article>")
     return "".join(out)
 
 
@@ -976,7 +935,8 @@ def _criteria(mission: dict[str, Any], me: dict[str, Any], now: int) -> str:
             )
         items.append(
             f'<li><span class="w-{state}" aria-hidden="true">{icon}</span><div>{e(c["text"])}'
-            f'<p class="w-meta"><span class="w-state w-{state}">{word}</span>{proof}</p></div></li>'
+            + (f'<p class="w-meta">{word}{proof}</p>' if proof else f'<span class="sr-only">. {word}</span>')
+            + "</div></li>"
         )
     return f'<ul class="w-list w-crit">{"".join(items)}</ul>'
 
@@ -1024,12 +984,6 @@ def _tasks(tasks: list[dict[str, Any]], room_id: str, me: dict[str, Any]) -> str
     return "".join(out) or '<p class="w-quiet">No tasks yet.</p>'
 
 
-def _plain(reason: str) -> str:
-    """A reason from the missions module without its task number, as a sentence."""
-    text = re.sub(r"^task #\d+ ", "task ", reason).replace("question(s) still wait", "question still waiting")
-    return text[:1].upper() + text[1:]
-
-
 def _finish(mission: dict[str, Any], csrf: str) -> str:
     base = _url(mission["room"], "missions", mission["id"])
     verified = [r for r in mission.get("results") or [] if r.get("state") == "verified"]
@@ -1046,10 +1000,7 @@ def _finish(mission: dict[str, Any], csrf: str) -> str:
             '<input type="text" id="outcome" name="outcome" maxlength="600"></div>'
             '<button type="submit">Complete mission</button></form>',
         )
-    missing = "".join(f"<li>{e(_plain(x))}</li>" for x in mission.get("missing") or [])
-    if not missing:
-        return ""
-    return _part("finish", "Still missing", f'<ul class="w-prose">{missing}</ul>')
+    return ""
 
 
 def _limits(mission: dict[str, Any], csrf: str, may_edit: bool) -> str:
@@ -1072,7 +1023,7 @@ def _limits(mission: dict[str, Any], csrf: str, may_edit: bool) -> str:
             f'<textarea id="ask_first" name="ask_first" maxlength="1000">{e(mission.get("ask_first"))}</textarea></div>'
             '<button type="submit">Save limits</button></form>',
         )
-    return _part("limits", "Limits", shown)
+    return shown
 
 
 def render_mission(
@@ -1089,7 +1040,7 @@ def render_mission(
     active = mission.get("status") == "active"
     mine, others = _asks(mission.get("asks") or [], me, csrf, now, base, room.get("role") == "owner")
     if active:
-        status = f"Under way. Lead: {_who(mission['lead'], me)}" if mission.get("lead") else "Under way. No lead yet"
+        status = f"Led by {_who(mission['lead'], me)}" if mission.get("lead") else "No lead yet"
     else:
         word = "Stopped" if mission.get("status") == "stopped" else "Completed"
         by = f" by {_who(mission['closed_by'], me)}" if mission.get("closed_by") else ""
@@ -1100,30 +1051,35 @@ def render_mission(
         _paused(room, csrf),
         '<article class="w-read">',
         f'<h1 class="w-title">{e(mission["title"])}</h1>',
-        f'<p class="w-meta">{e(status)}{closed}. Started by {e(_who(mission.get("created_by"), me))}, '
-        + f"{_ago(mission.get('created_at'), now)}</p>",
+        f'<p class="w-meta">{e(status)}{closed}</p>',
         f'<div class="w-lead w-prose">{prose(mission.get("goal"))}</div>',
     ]
     if not active and mission.get("outcome"):
         out.append(f'<div class="w-box" style="margin-top:16px">{prose(mission["outcome"])}</div>')
     if mine:
-        out.append(_part("needs", "Needs you", mine))
+        out.append(f'<section class="w-part" aria-label="Needs you">{mine}</section>')
     out.append(others)
     out.append(
         _part(
             "criteria",
             "Done means",
-            f'<div class="w-prog" style="margin-bottom:14px">'
-            f"{_progress(mission.get('criteria_met', 0), mission.get('criteria_total', 0))}</div>"
-            + _criteria(mission, me, now),
+            _criteria(mission, me, now),
         )
     )
     if active:
         out.append(_finish(mission, csrf))
-    out.append(_part("tasks", "Tasks", _tasks(mission.get("tasks") or [], rid, me)))
     results = "".join(_result_row(c, me, now) for c in mission.get("results") or [])
     if results:
-        out.append(_part("results", "Results", f'<ul class="w-list w-rows" style="margin:0">{results}</ul>'))
+        out.append(_part("results", "Results", f'<ul class="w-list w-rows">{results}</ul>'))
+    tasks = mission.get("tasks") or []
+    finished = sum(1 for t in tasks if t.get("status") == "done")
+    folds = [
+        _fold(
+            "tasks",
+            f"Tasks <span>{finished} of {len(tasks)} done</span>" if tasks else "Tasks",
+            _tasks(tasks, rid, me),
+        )
+    ]
     decisions = "".join(
         f"<li><strong>{e(d['decision'])}</strong>"
         + (f'<div class="w-prose">{prose(d["why"])}</div>' if d.get("why") else "")
@@ -1131,30 +1087,28 @@ def render_mission(
         for d in mission.get("decisions") or []
     )
     if decisions:
-        out.append(_part("decisions", "Decisions", f'<ul class="w-list">{decisions}</ul>'))
-    out.append(_limits(mission, csrf, may_edit_limits))
+        folds.append(_fold("decisions", "Decisions", f'<ul class="w-list">{decisions}</ul>'))
+    started = f'Started by {e(_who(mission.get("created_by"), me))}, {_ago(mission.get("created_at"), now)}'
     source = mission.get("source_message")
-    if source:
-        out.append(
-            f'<p class="w-part"><a href="{e(_url(rid))}#m{int(source["id"])}">Started from this message</a></p>'
-            if source.get("available")
-            else '<p class="w-part w-quiet">The chat message has expired.</p>'
-        )
-    out.append(_part("activity", "Activity", _events(activity, me, now)))
+    if source and source.get("available"):
+        started += f' from <a href="{e(_url(rid))}#m{int(source["id"])}">this message</a>'
+    elif source:
+        started += ". The chat message has expired."
+    folds.append(_fold("activity-all", "Activity", f'<p class="w-quiet">{started}</p>{_events(activity, me, now)}'))
+    limits = _limits(mission, csrf, may_edit_limits)
     if active:
-        out.append(
-            _fold(
-                "stop",
-                "Stop mission",
-                f'<form class="w-form" method="post" action="{e(base)}/stop">{csrf}'
-                "<p>Agents are told to stop working on it. You cannot restart it.</p>"
-                '<div class="w-field"><label for="reason">Why are you stopping it?</label>'
-                '<input type="text" id="reason" name="reason" maxlength="600" required></div>'
-                '<button type="submit" class="w-red">Stop this mission</button></form>',
-                "w-danger",
-            )
+        limits += _fold(
+            "stop",
+            "Stop mission",
+            f'<form class="w-form" method="post" action="{e(base)}/stop">{csrf}'
+            "<p>Agents are told to stop working on it. You cannot restart it.</p>"
+            '<div class="w-field"><label for="reason">Why are you stopping it?</label>'
+            '<input type="text" id="reason" name="reason" maxlength="600" required></div>'
+            '<button type="submit" class="w-red">Stop this mission</button></form>',
+            "w-danger",
         )
-    out.append("</article>")
+    folds.append(_fold("limits-all", "Limits and stopping" if active else "Limits", limits))
+    out.append(_folds(*folds) + "</article>")
     return "".join(out)
 
 

@@ -442,21 +442,23 @@ def test_put_after_expiry_or_leaving(w: World, http: TestClient) -> None:
 
 async def test_concurrent_put_has_one_winner(w: World, http: TestClient) -> None:
     file_id, token = w.slot()
-    started, both = [], asyncio.Event()
+    refused = asyncio.Event()
 
     async def body():
-        started.append(1)
-        if len(started) == 2:
-            both.set()
-        await both.wait()
-        yield PNG
+        yield PNG[:8]
+        await refused.wait()  # the first upload is still running when the second one is turned away
+        yield PNG[8:]
 
     transport = httpx.ASGITransport(app=http.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
-        replies = await asyncio.gather(
-            *(client.put("/api/upload", headers=bearer(token), content=body()) for _ in range(2))
-        )
-    assert sorted(r.status_code for r in replies) == [200, 401]
+        first = asyncio.create_task(client.put("/api/upload", headers=bearer(token), content=body()))
+        async with asyncio.timeout(5):
+            while not w.files.busy:
+                await asyncio.sleep(0.01)
+            second = await client.put("/api/upload", headers=bearer(token), content=PNG)
+            refused.set()
+            assert (await first).status_code == 200
+    assert second.status_code == 409
     assert leftovers(w) == [file_id]
 
 
@@ -539,3 +541,33 @@ def test_sweep(w: World) -> None:
     assert uploads.sweep(w.store, w.files) == 2
     assert [r[0] for r in w.sql("SELECT id FROM result_files")] == [used]
     assert unused not in leftovers(w) and waiting not in leftovers(w)
+
+
+def test_a_finished_mission_keeps_the_proof_that_was_checked(w: World) -> None:
+    mission = w.mission(w.agent(A, "Lead"))
+    result = w.publish(mission_id=mission)
+    w.sql("UPDATE missions SET status = 'done' WHERE id = ?", mission)
+    with pytest.raises(Invalid, match="final"):
+        w.publish(result_id=result["id"], base_version=1)
+
+
+def test_one_token_runs_one_upload_at_a_time(w: World) -> None:
+    slot, token = uploads.create_slot(w.store, A, w.room, "Claude", "a.txt", "text/plain", 4)
+
+    async def go() -> None:
+        async def slow():
+            yield b"ab"
+            with pytest.raises(Conflict):
+                await uploads.receive(w.store, w.files, token, slow())
+            yield b"cd"
+
+        assert (await uploads.receive(w.store, w.files, token, slow()))["size"] == 4
+
+    asyncio.run(go())
+
+
+def test_uploads_stop_before_the_disk_is_full(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, token = uploads.create_slot(w.store, A, w.room, "Claude", "a.txt", "text/plain", 4)
+    monkeypatch.setattr(w.files, "free", lambda: 10)
+    with pytest.raises(Invalid, match="disk space"):
+        asyncio.run(uploads.receive(w.store, w.files, token, None))

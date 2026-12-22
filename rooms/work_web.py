@@ -74,6 +74,8 @@ body.room .w-tabs{margin:0;border-bottom-color:var(--line)}
 .w-ask label,.w-form label,.w-form legend{color:var(--ink);font-weight:600}
 .w-ask textarea{min-height:72px;background:var(--paper);border-color:var(--ink)}
 .w-ask button{margin-top:10px}
+.w-quick{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.w-quick button{margin:0}
 .w-hero{position:relative;background:var(--paper);border:1.5px solid var(--ink);border-radius:14px;
 box-shadow:4px 4px 0 var(--ink);overflow:hidden}
 .w-hero img{display:block;width:100%;height:220px;object-fit:cover;object-position:top;border-bottom:1.5px solid var(--ink)}
@@ -154,6 +156,7 @@ border-radius:99px;font-weight:600;list-style:none;background:var(--paper)}
 button.w-ghost{background:var(--paper);color:var(--ink)}
 .w-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px;margin:12px 0 0}
 .w-gallery figure{margin:0;min-width:0}
+.w-gallery figure:has(video){grid-column:1/-1}
 .w-gallery img,.w-gallery video{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;background:var(--soft);
 border:1.5px solid var(--ink);border-radius:8px}
 .w-gallery figcaption{font-size:.84rem;color:var(--muted);margin-top:6px}
@@ -278,6 +281,7 @@ def e(value: Any) -> str:
 
 
 INLINE_CODE_RE = re.compile(r"(`[^`\n]+`)")
+TAG_RE = re.compile(r"(?<=\w) #[0-9a-f]{4}\b(?=[:.\s]|$)")  # "Codex · Bob #81b6" reads as "Codex · Bob"
 BOLD_RE = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")
 URL_RE = re.compile(r"(?<![\w/])(https://[^\s<>\"'`*]+)")
 
@@ -510,25 +514,41 @@ def _ask_card(ask: dict[str, Any], me: dict[str, Any], csrf: str, now: int, back
     if ask.get("mission") and back != _url(ask["room"], "missions", ask["mission"]["id"]):
         href = _url(ask["room"], "missions", ask["mission"]["id"])
         about = f' about <a href="{e(href)}">{e(ask["mission"]["title"])}</a>'
+    quick, label, send = "", "Your answer", ""
+    if ask.get("kind") == "permission":  # most of these need one word
+        quick = (
+            '<div class="w-quick"><button type="submit" name="quick" value="yes" formnovalidate>Yes, go ahead</button>'
+            '<button type="submit" name="quick" value="no" class="ghost" formnovalidate>No</button></div>'
+        )
+        label, send = "Or answer in your own words", ' class="ghost"'
     return (
         f'<div class="w-warn w-ask"><p class="w-meta">{e(agent.get("name"))} asks{about}, {_ago(ask.get("at"), now)}</p>'
         f'<p class="w-q">{e(ask["question"])}</p>'
         f'<p class="w-tried"><strong>Already tried:</strong> {e(ask.get("tried"))}</p>'
         f'<form method="post" action="{e(_url(ask["room"], "asks", aid, "answer"))}">{csrf}'
         f'<input type="hidden" name="next" value="{e(back)}">'
-        f'<label for="answer-{aid}">Your answer</label>'
+        f'{quick}<label for="answer-{aid}">{label}</label>'
         f'<textarea id="answer-{aid}" name="answer" maxlength="2000" rows="2" required></textarea>'
-        '<button type="submit">Send</button></form></div>'
+        f'<p class="w-meta">Only you and your agents see the answer.</p>'
+        f'<button type="submit"{send}>Send</button></form></div>'
     )
 
 
-def _asks(asks: list[dict[str, Any]], me: dict[str, Any], csrf: str, now: int, back: str) -> tuple[str, str]:
+def _asks(
+    asks: list[dict[str, Any]], me: dict[str, Any], csrf: str, now: int, back: str, owner: bool = False
+) -> tuple[str, str]:
     """(cards for the asks only I can answer, quiet lines for everyone else's)."""
     open_ = [a for a in asks if a.get("status", "open") == "open"]
     mine = "".join(_ask_card(a, me, csrf, now, back) for a in open_ if a.get("for_user_id") == me.get("id"))
     others = "".join(
         f"<p>{e((a.get('agent') or {}).get('name'))} is waiting for {e(_first(a.get('for_name')))}: "
         f"{e(a['question'])}</p>"
+        + (
+            f'<form method="post" action="{e(_url(a["room"], "asks", int(a["id"]), "clear"))}">{csrf}'
+            f'<input type="hidden" name="next" value="{e(back)}"><button type="submit" class="link">Clear it</button></form>'
+            if owner
+            else ""
+        )
         for a in open_
         if a.get("for_user_id") != me.get("id")
     )
@@ -621,7 +641,7 @@ def _events(events: list[dict[str, Any]], me: dict[str, Any], now: int, shown: i
         if by:
             name = "You" if by.get("kind") != "agent" and by.get("user_id") == me.get("id") else by.get("name")
             actor = f"<strong>{e(name)}</strong> "
-        return f"<li>{actor}{e(ev.get('text'))} {_ago(ev.get('at'), now)}</li>"
+        return f"<li>{actor}{e(TAG_RE.sub('', ev.get('text') or ''))} {_ago(ev.get('at'), now)}</li>"
 
     if not events:
         return '<p class="w-quiet">Nothing has happened yet.</p>'
@@ -647,7 +667,9 @@ def _memory(memory: dict[str, Any] | None) -> str:
 def render_overview(ov: dict[str, Any], me: dict[str, Any], csrf: str, now: int) -> str:
     room = ov["room"]
     rid = room["id"]
-    mine, others = _asks(ov.get("asks") or [], me, csrf, now, _url(rid, "overview"))
+    mine, others = _asks(
+        ov.get("asks") or [], me, csrf, now, _url(rid, "overview"), room.get("role") == "owner"
+    )
     results = ov.get("results") or []
     missions = ov.get("missions") or []
     new_mission = f'<a class="w-more" href="{e(_url(rid, "missions", "new"))}">New mission</a>'
@@ -826,6 +848,11 @@ def render_result(
         + (f". Version {version}" if len(versions) > 1 else "")
         + "</p>"
     )
+    if frame_src:
+        out.append('<p><a class="btn" href="#w-report">Read the report</a></p>')
+    gallery, downloads = _files(rid, result.get("files") or [])
+    if gallery:
+        out.append(_part("media", "See it", gallery))
     for key, title, field in (("changed", "What changed", "changed"), ("why", "Why", "why")):
         if (result.get(field) or "").strip():
             out.append(_part(key, title, f'<div class="w-prose">{prose(result[field])}</div>'))
@@ -856,9 +883,6 @@ def render_result(
     if can_check is None and current:
         inner += _check_form(result, csrf, criteria or [])
     out.append(_part("checks", "Independent checks", inner, "w-checks"))
-    gallery, downloads = _files(rid, result.get("files") or [])
-    if gallery:
-        out.append(_part("media", "Screenshots and videos", gallery))
     if downloads:
         out.append(_part("files", "Files", downloads))
     if frame_src:
@@ -873,8 +897,6 @@ def render_result(
         )
 
     details: list[str] = []
-    if (result.get("note") or "").strip() and version > 1:
-        details.append(f'<h3 class="w-h3">About this version</h3><p>{e(result["note"])}</p>')
     links = "".join(
         f'<li style="border:0;padding:0"><a href="{e(x["url"])}" rel="noopener noreferrer nofollow">'
         f"{e(x.get('label') or x['url'])}</a></li>"
@@ -948,7 +970,8 @@ def _criteria(mission: dict[str, Any], me: dict[str, Any], now: int) -> str:
             href = f"{_url(mission['room'], 'results', k['result_id'])}?v={int(k['version'])}"
             title = titles.get(k["result_id"], "the result")
             proof = (
-                f'. Checked by {e(_who(k.get("by"), me))}, {_ago(k.get("at"), now)} in '
+                f'. Checked by {e(_who(k.get("by"), me))}{", the same person as the author" if k.get("same_person") else ""}'
+                f', {_ago(k.get("at"), now)} in '
                 f'<a href="{e(href)}">{e(title)}</a>'
             )
         items.append(
@@ -1064,7 +1087,7 @@ def render_mission(
     rid = room["id"]
     base = _url(rid, "missions", mission["id"])
     active = mission.get("status") == "active"
-    mine, others = _asks(mission.get("asks") or [], me, csrf, now, base)
+    mine, others = _asks(mission.get("asks") or [], me, csrf, now, base, room.get("role") == "owner")
     if active:
         status = f"Under way. Lead: {_who(mission['lead'], me)}" if mission.get("lead") else "Under way. No lead yet"
     else:
@@ -1371,6 +1394,20 @@ def register_work_web(mcp: Any, app: Any, kit: Any) -> None:
         ),
     )
 
+    @post("/r/{room_id}/asks/{ask_id:int}/clear")
+    async def ask_clear(request: Request) -> Response:
+        from . import missions
+
+        user, room_id = signed_in(request)
+        out = missions.withdraw_ask(store, user["id"], room_id, None, kit.as_int(request.path_params["ask_id"]))
+        return done(out, room_id, back_to(request, room_id))
+
+    def back_to(request: Request, room_id: str) -> str:
+        """Only ever back to a page of this room."""
+        back = str(kit.form(request).get("next") or "")
+        ok = re.fullmatch(re.escape(_url(room_id)) + r"/(overview|missions/\d+)", back)
+        return back if ok else _url(room_id, "overview")
+
     @post("/r/{room_id}/asks/{ask_id:int}/answer")
     async def ask_answer(request: Request) -> Response:
         from . import missions
@@ -1378,8 +1415,6 @@ def register_work_web(mcp: Any, app: Any, kit: Any) -> None:
         user, room_id = signed_in(request)
         f = kit.form(request)
         ask_id = kit.as_int(request.path_params["ask_id"])
-        out = missions.answer_ask(store, user["id"], room_id, ask_id, str(f.get("answer") or ""))
-        back = str(f.get("next") or "")
-        # Only ever back to a page of this room.
-        ok = re.fullmatch(re.escape(_url(room_id)) + r"/(overview|missions/\d+)", back)
-        return done(out, room_id, back if ok else _url(room_id, "overview"))
+        answer = {"yes": "Yes, go ahead.", "no": "No."}.get(str(f.get("quick") or ""), str(f.get("answer") or ""))
+        out = missions.answer_ask(store, user["id"], room_id, ask_id, answer)
+        return done(out, room_id, back_to(request, room_id))

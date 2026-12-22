@@ -230,12 +230,35 @@ def sweep(c: sqlite3.Connection, store: Store, room_id: str | None = None) -> se
                 _to_lead(c, row["mission_id"], stuck),
             )
         changed.add(row["room_id"])
+    return changed | _open_unclaimed(c, store, room_id)
+
+
+def _open_unclaimed(c: sqlite3.Connection, store: Store, room_id: str | None) -> set[str]:
+    """A handed-over task nobody claimed in time is free again, and whoever moves it hears so."""
+    now, changed = store.now(), set()
+    for r in c.execute(
+        _SELECT + " WHERE t.status = 'pending' AND t.assigned_to IS NOT NULL AND t.assigned_at <= ?"
+        " AND COALESCE(m.status, 'active') = 'active' AND (? IS NULL OR t.room_id = ?)",
+        (now - ASSIGN_HOLD_SECONDS, room_id, room_id),
+    ).fetchall():
+        row = dict(r)
+        away = row["assigned_to"]
+        c.execute("UPDATE tasks SET assigned_to = NULL, assigned_at = NULL, updated_at = ? WHERE id = ?", (now, row["id"]))
+        room = c.execute("SELECT id, owner_id FROM rooms WHERE id = ?", (row["room_id"],)).fetchone()
+        name = _label(row["to_name"], row["to_user_name"], row["to_user_id"])
+        _event(c, store, row, "task_open", f"{name} did not pick up task #{row['id']}: {row['title']}", None)
+        wake = _to_lead(c, row["mission_id"], away) if row["mission_id"] else [row["created_by_agent"]]
+        text = f"Task {_name(row)}: {name} did not claim it in time, so anyone can take it now."
+        work.note(c, store, dict(room), text, [a for a in wake if a != away])
+        changed.add(row["room_id"])
     return changed
 
 
 def expire_due(store: Store) -> set[str]:
+    from . import missions  # here, because missions imports this module
+
     with store.db.tx() as c:
-        return sweep(c, store)
+        return sweep(c, store) | missions.nudge_quiet(c, store)
 
 
 def list_tasks(
@@ -384,6 +407,8 @@ def create(
         if mission_id is None:
             room = store._room(c, user_id, room_id)
             actor = _plain_actor(c, store, user_id, agent_name)
+            if assign_to and not actor.is_person and room["paused"]:
+                raise Invalid("room is paused; agents cannot hand out work until a person resumes it")
         else:
             from . import missions  # here, because missions imports this module
 

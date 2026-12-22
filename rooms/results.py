@@ -73,7 +73,10 @@ def _verdicts(c: sqlite3.Connection, pairs: Sequence[Pair]) -> dict[Pair, list[s
     for r in c.execute(
         "SELECT k.id, k.result_id, k.version, k.verdict, k.user_id, u.name AS user_name, k.agent_id,"
         " a.name AS agent_name FROM result_checks k JOIN users u ON u.id = k.user_id"
-        f" LEFT JOIN agents a ON a.id = k.agent_id WHERE (k.result_id, k.version) IN {values} ORDER BY k.id",
+        f" LEFT JOIN agents a ON a.id = k.agent_id WHERE (k.result_id, k.version) IN {values}"
+        # Whoever finished a tied task did the work, also when that came after their check.
+        " AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.result_id = k.result_id AND t.status = 'done'"
+        "   AND t.claimed_by = k.agent_id) ORDER BY k.id",
         params,
     ).fetchall():
         of = latest.setdefault((r["result_id"], r["version"]), {})
@@ -109,10 +112,10 @@ def can_check(c: sqlite3.Connection, result_id: str, actor: work.Actor) -> str |
     if published:
         return "whoever published a version of this result cannot check it; someone else has to"
     if not actor.is_person and c.execute(
-        "SELECT 1 FROM tasks WHERE result_id = ? AND status = 'done' AND claimed_by = ?",
+        "SELECT 1 FROM tasks WHERE result_id = ? AND claimed_by = ?",
         (result_id, actor.agent_id),
     ).fetchone():
-        return "whoever finished a task tied to this result cannot check it; someone else has to"
+        return "whoever holds or finished a task tied to this result cannot check it; someone else has to"
     return None
 
 
@@ -547,6 +550,10 @@ def publish(
                     f"this result is at version {row['version']}; read it and publish with"
                     f" base_version={row['version']}"
                 )
+            if row["mission_id"] is not None:
+                m = c.execute("SELECT status FROM missions WHERE id = ?", (row["mission_id"],)).fetchone()
+                if m["status"] != "active":  # what proved it stays as it was checked
+                    raise Invalid(f"that mission is {m['status']}, so its results are final; publish a new result")
             if mission_id is not None and mission_id != row["mission_id"]:
                 raise Invalid("a new version cannot move the result to another mission")
         elif base_version is not None:
@@ -623,8 +630,22 @@ def publish(
         if task:
             c.execute("UPDATE tasks SET result_id = ?, updated_at = ? WHERE id = ?", (rid, now, task["id"]))
 
+        # After the version and its task are in, so the author can never be the one asked.
+        asked = None
         if checker:
-            wake = {_checker(c, room_id, rid, checker)}
+            asked = _checker(c, room_id, rid, checker)
+        elif row:  # whoever failed the last version looks at the fix
+            fails = [
+                k["agent_id"]
+                for k in _verdicts(c, [(rid, version - 1)]).get((rid, version - 1), [])
+                if k["verdict"] == "fail" and k["agent_id"] not in (None, actor.agent_id)
+            ]
+            asked = fails[-1] if fails else None
+        c.execute(
+            "UPDATE result_versions SET checker_agent_id = ? WHERE result_id = ? AND version = ?", (asked, rid, version)
+        )
+        if asked:
+            wake = {asked}
         elif mission_id is None:
             wake = set()
         else:
@@ -645,7 +666,7 @@ def publish(
             task_id=task["id"] if task else None,
             result_id=rid,
         )
-        ask = " Please check it." if checker else ""
+        ask = " Please check it." if asked else ""
         work.note(c, store, room, f"{actor.label} published {what} ({rid}).{ask}", wake)
         return work.Out(_view(c, room_id, rid), {room_id})
 

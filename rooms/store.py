@@ -1041,6 +1041,14 @@ class Store:
             )
             return bool(cur.rowcount)
 
+    def bring_agent(self, user_id: str, room_id: str, agent_name: str) -> int:
+        """Put the caller's agent on the room's team, so others can hand it work before it writes."""
+        with self.db.tx() as c:
+            self._room(c, user_id, room_id)
+            agent_id = self._agent(c, user_id, agent_name, True)["id"]
+            self._touch_agent(c, room_id, agent_id)
+        return agent_id
+
     def unread_for_person(self, user_id: str, room_id: str) -> int:
         """Chat messages from others since this person last read the chat page."""
         with self.db.read() as c:

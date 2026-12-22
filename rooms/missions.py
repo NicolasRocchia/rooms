@@ -35,6 +35,8 @@ LEAD_STALE_SECONDS = 30 * 60
 TOKEN_POLL_SECONDS = 10 * 60
 MISSION_NOT_FOUND = "mission not found"
 ASK_NOT_FOUND = "ask not found"
+MAX_NUDGES = 3
+SMALL_STEPS = ("task_added", "task_assigned", "task_claimed", "task_released", "task_open", "mission_quiet")
 LIMITS_HINT = " Follow the mission's limits."
 
 
@@ -116,7 +118,8 @@ def _criteria(c: sqlite3.Connection, mission_ids: list[int]) -> dict[int, list[d
     latest: dict[int, dict[tuple[Any, ...], sqlite3.Row]] = {}
     for k in c.execute(
         "SELECT cc.criterion_id, k.id, k.result_id, k.version, k.verdict, k.user_id, k.agent_id, k.created_at,"
-        " u.name AS user_name, a.name AS agent_name"
+        " u.name AS user_name, a.name AS agent_name, EXISTS (SELECT 1 FROM result_versions p"
+        "   WHERE p.result_id = k.result_id AND p.user_id = k.user_id) AS same_person"
         " FROM mission_criteria cr"
         " JOIN result_check_criteria cc ON cc.criterion_id = cr.id"
         " JOIN result_checks k ON k.id = cc.check_id"
@@ -127,6 +130,10 @@ def _criteria(c: sqlite3.Connection, mission_ids: list[int]) -> dict[int, list[d
         "   AND p.agent_id IS k.agent_id AND (k.agent_id IS NOT NULL OR p.user_id = k.user_id))"
         " AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.result_id = k.result_id AND t.status = 'done'"
         "   AND t.claimed_by = k.agent_id)"
+        # A checker who later failed this version takes back what they passed before.
+        " AND NOT (k.verdict = 'pass' AND EXISTS (SELECT 1 FROM result_checks f WHERE f.result_id = k.result_id"
+        "   AND f.version = k.version AND f.user_id = k.user_id AND f.agent_id IS k.agent_id"
+        "   AND f.verdict = 'fail' AND f.id > k.id))"
         " ORDER BY k.id",
         mission_ids,
     ).fetchall():
@@ -148,6 +155,7 @@ def _criteria(c: sqlite3.Connection, mission_ids: list[int]) -> dict[int, list[d
                     "result_id": deciding["result_id"],
                     "version": deciding["version"],
                     "by": work.who(deciding),
+                    "same_person": bool(deciding["same_person"]),
                     "at": iso(deciding["created_at"]),
                 }
                 if deciding
@@ -170,7 +178,10 @@ def _cards(c: sqlite3.Connection, store: Store, rows: list[dict[str, Any]]) -> l
     counts = {
         r["mission_id"]: r
         for r in c.execute(
-            "SELECT mission_id, COUNT(*) AS total, SUM(status = 'done') AS done, SUM(status = 'blocked') AS blocked,"
+            "SELECT mission_id, COUNT(*) AS total, SUM(status = 'done') AS done, "
+            # A task parked on a question shows as the question, not as blocked too.
+            " SUM(status = 'blocked' AND NOT EXISTS (SELECT 1 FROM asks k WHERE k.task_id = tasks.id"
+            "   AND k.status = 'open')) AS blocked,"
             " SUM(status = 'in_progress' AND claim_expires_at > ?) AS live"
             f" FROM tasks WHERE mission_id IN ({marks}) GROUP BY mission_id",
             [now, *ids],
@@ -184,7 +195,8 @@ def _cards(c: sqlite3.Connection, store: Store, rows: list[dict[str, Any]]) -> l
     )
     last = dict(
         c.execute(
-            f"SELECT mission_id, MAX(created_at) FROM work_events WHERE mission_id IN ({marks}) GROUP BY mission_id",
+            f"SELECT mission_id, MAX(created_at) FROM work_events WHERE mission_id IN ({marks})"
+            " AND kind != 'mission_quiet' GROUP BY mission_id",
             ids,
         ).fetchall()
     )
@@ -312,7 +324,9 @@ def _decisions(c: sqlite3.Connection, where: str, params: tuple[Any, ...]) -> li
     ]
 
 
-def _view(c: sqlite3.Connection, store: Store, room_id: str, mission_id: Any, agent_id: int | None) -> dict[str, Any]:
+def _view(
+    c: sqlite3.Connection, store: Store, room_id: str, mission_id: Any, agent_id: int | None, viewer: str
+) -> dict[str, Any]:
     from . import results
 
     m = _row(c, room_id, mission_id)
@@ -326,7 +340,11 @@ def _view(c: sqlite3.Connection, store: Store, room_id: str, mission_id: Any, ag
         "criteria": criteria,
         "tasks": tasks.for_mission(c, m["id"], store.now(), agent_id),
         "decisions": _decisions(c, "d.mission_id = ?", (m["id"],)),
-        "asks": _asks(c, "k.mission_id = ?", (m["id"],)),
+        # An answer is for the person who gave it and their agents. Others see that there is one.
+        "asks": [
+            k if k["for_user_id"] == viewer else {**k, "answer": None}
+            for k in _asks(c, "k.mission_id = ?", (m["id"],))
+        ],
         "results": results.cards_for_mission(c, m["id"]),
         "source_message": {"id": source, "available": messages.get(c, room_id, source) is not None}
         if source
@@ -398,7 +416,17 @@ def create(
             [(mid, i, text) for i, text in enumerate(criteria, 1)],
         )
         work.event(c, store, room_id, "mission_created", f"started mission: {title}", actor=actor, mission_id=mid)
-        work.note(c, store, room, f'{actor.label} started mission {mid} "{title}".')
+        # With no lead yet, wake the agents that can take it: the person's own, else everyone's here.
+        wake: list[int] = []
+        if not lead or actor.is_person:
+            here = c.execute(
+                "SELECT a.id, a.user_id FROM room_agents ra JOIN agents a ON a.id = ra.agent_id WHERE ra.room_id = ?",
+                (room_id,),
+            ).fetchall()
+            others = [a for a in here if a["id"] != actor.agent_id]
+            wake = [a["id"] for a in others if a["user_id"] == user_id] or [a["id"] for a in others]
+        needs = " It needs a lead." if wake else ""
+        work.note(c, store, room, f'{actor.label} started mission {mid} "{title}".{needs}', wake)
         for item in tasks:
             item = {"title": item} if isinstance(item, str) else item
             if not isinstance(item, dict):
@@ -407,7 +435,7 @@ def create(
                 c, store, room, actor, item.get("title"), mission_id=mid,
                 detail=item.get("detail") or "", assign_to=item.get("assign_to"),
             )
-        view = _view(c, store, room_id, mid, actor.agent_id)
+        view = _view(c, store, room_id, mid, actor.agent_id, user_id)
     return work.Out(view, {room_id})
 
 
@@ -431,6 +459,71 @@ def decide(
     return work.Out(view)
 
 
+def _last_seen(c: sqlite3.Connection, room_id: str, agent_id: int) -> int:
+    """When this agent last listened or did something here (0 = never)."""
+    r = c.execute(
+        "SELECT MAX(COALESCE((SELECT last_listen_at FROM room_agents WHERE room_id = :r AND agent_id = :a), 0),"
+        " COALESCE((SELECT MAX(created_at) FROM work_events WHERE room_id = :r AND agent_id = :a"
+        "   AND kind != 'task_stalled'), 0))",
+        {"r": room_id, "a": agent_id},
+    ).fetchone()
+    return int(r[0])
+
+
+def _holds(c: sqlite3.Connection, mission_id: int, agent_id: int, now: int) -> bool:
+    return bool(
+        c.execute(
+            "SELECT 1 FROM tasks WHERE mission_id = ? AND claimed_by = ? AND status = 'in_progress'"
+            " AND claim_expires_at > ?",
+            (mission_id, agent_id, now),
+        ).fetchone()
+    )
+
+
+def _needs_lead(c: sqlite3.Connection, m: dict[str, Any] | sqlite3.Row, now: int) -> bool:
+    lead = m["lead_agent_id"]
+    return lead is None or (
+        now - _last_seen(c, m["room_id"], lead) > LEAD_STALE_SECONDS and not _holds(c, m["id"], lead, now)
+    )
+
+
+def nudge_quiet(c: sqlite3.Connection, store: Store) -> set[str]:
+    """Wake someone for each mission where nothing happened for 30 minutes and no person is being
+    waited for: its lead, or when the lead is away too, every agent seen here lately. At most
+    three times in a row, so a room nobody works in stays quiet."""
+    now, changed = store.now(), set()
+    for m in c.execute(
+        "SELECT m.*, r.owner_id FROM missions m JOIN rooms r ON r.id = m.room_id"
+        " WHERE m.status = 'active' AND r.paused = 0"
+        " AND NOT EXISTS (SELECT 1 FROM asks k WHERE k.mission_id = m.id AND k.status = 'open')"
+        " AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.mission_id = m.id AND t.status = 'in_progress')"
+        " AND COALESCE((SELECT MAX(created_at) FROM work_events e WHERE e.mission_id = m.id), m.created_at) <= ?",
+        (now - LEAD_STALE_SECONDS,),
+    ).fetchall():
+        nudges = c.execute(
+            "SELECT COUNT(*) FROM work_events WHERE mission_id = :m AND kind = 'mission_quiet' AND id > COALESCE("
+            "(SELECT MAX(id) FROM work_events WHERE mission_id = :m AND kind != 'mission_quiet'), 0)",
+            {"m": m["id"]},
+        ).fetchone()[0]
+        if nudges >= MAX_NUDGES:
+            continue
+        if _needs_lead(c, m, now):
+            here = c.execute("SELECT agent_id FROM room_agents WHERE room_id = ?", (m["room_id"],)).fetchall()
+            wake = {r[0] for r in here if now - _last_seen(c, m["room_id"], r[0]) <= LEAD_STALE_SECONDS}
+            wake |= {m["lead_agent_id"]} - {None}
+        else:
+            wake = {m["lead_agent_id"]}
+        if not wake:
+            continue
+        work.event(
+            c, store, m["room_id"], "mission_quiet", f"nothing moved for 30 minutes on: {m['title']}", mission_id=m["id"]
+        )
+        room = {"id": m["room_id"], "owner_id": m["owner_id"]}
+        work.note(c, store, room, f"Nothing moved for 30 minutes on {_name(dict(m))}.", wake)
+        changed.add(m["room_id"])
+    return changed
+
+
 def take_lead(store: Store, user_id: str, room_id: str, agent: str, mission_id: int) -> work.Out:
     with store.db.tx() as c:
         room, actor = work.enter(c, store, user_id, room_id, agent)
@@ -440,20 +533,9 @@ def take_lead(store: Store, user_id: str, room_id: str, agent: str, mission_id: 
         store._rate(user_id, "work")
         lead, now = m["lead_agent_id"], store.now()
         if lead == actor.agent_id:
-            return work.Out(_view(c, store, room_id, m["id"], actor.agent_id))
+            return work.Out(_view(c, store, room_id, m["id"], actor.agent_id, user_id))
         if lead is not None and m["l_user_id"] != user_id:
-            r = c.execute(
-                "SELECT last_listen_at FROM room_agents WHERE room_id = ? AND agent_id = ?", (room_id, lead)
-            ).fetchone()
-            wrote = c.execute(
-                "SELECT MAX(created_at) FROM work_events WHERE room_id = ? AND agent_id = ?", (room_id, lead)
-            ).fetchone()[0]
-            seen = max((r[0] if r else None) or 0, wrote or 0)
-            holds = c.execute(
-                "SELECT 1 FROM tasks WHERE mission_id = ? AND claimed_by = ? AND status = 'in_progress'"
-                " AND claim_expires_at > ?",
-                (m["id"], lead, now),
-            ).fetchone()
+            seen, holds = _last_seen(c, room_id, lead), _holds(c, m["id"], lead, now)
             if holds or now - seen <= LEAD_STALE_SECONDS:
                 last = f"last seen {ago(now - seen)} ago" if seen else "not seen yet"
                 held = " and holds a task of this mission" if holds else ""
@@ -464,7 +546,7 @@ def take_lead(store: Store, user_id: str, room_id: str, agent: str, mission_id: 
         c.execute("UPDATE missions SET lead_agent_id = ?, updated_at = ? WHERE id = ?", (actor.agent_id, now, m["id"]))
         work.event(c, store, room_id, "lead_taken", f"now leads: {m['title']}", actor=actor, mission_id=m["id"])
         work.note(c, store, room, f"{actor.label} now leads {_name(m)}.")
-        view = _view(c, store, room_id, m["id"], actor.agent_id)
+        view = _view(c, store, room_id, m["id"], actor.agent_id, user_id)
     return work.Out(view, {room_id})
 
 
@@ -484,7 +566,7 @@ def set_limits(store: Store, user_id: str, room_id: str, mission_id: int, may_do
         work.event(
             c, store, room_id, "limits_changed", f"changed the limits of: {m['title']}", actor=actor, mission_id=m["id"]
         )
-        view = _view(c, store, room_id, m["id"], None)
+        view = _view(c, store, room_id, m["id"], None, user_id)
     return work.Out(view)
 
 
@@ -516,7 +598,7 @@ def complete(
             actor=actor, mission_id=m["id"], result_id=result_id,
         )
         work.note(c, store, room, f"{actor.label} completed {_name(m)}.")
-        view = _view(c, store, room_id, m["id"], actor.agent_id)
+        view = _view(c, store, room_id, m["id"], actor.agent_id, user_id)
     return work.Out(view, {room_id})
 
 
@@ -551,7 +633,7 @@ def stop(store: Store, user_id: str, room_id: str, mission_id: int, reason: str)
             f"{actor.label} stopped {_name(m)}: {work.one_line(reason, 300)}. Stop working on its tasks.",
             wake,
         )
-        view = _view(c, store, room_id, m["id"], None)
+        view = _view(c, store, room_id, m["id"], None, user_id)
     return work.Out(view, {room_id})
 
 
@@ -600,6 +682,12 @@ def ask(
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (room_id, mission_id, task_id, kind, question, tried, user_id, actor.agent_id, store.now()),
         ).lastrowid
+        if task_id is not None:  # the wait is not a stall: park the task until the answer
+            c.execute(
+                "UPDATE tasks SET status = 'blocked', claim_expires_at = NULL, blocked_reason = ?, updated_at = ?"
+                " WHERE id = ? AND status = 'in_progress' AND claimed_by = ?",
+                (f"waiting for an answer from {actor.user_name}", store.now(), task_id, actor.agent_id),
+            )
         work.event(
             c, store, room_id, "ask", f"asked their person: {question}",
             actor=actor, mission_id=mission_id, task_id=task_id,
@@ -612,18 +700,30 @@ def ask(
     return work.Out(view, {room_id})
 
 
+def _unpark(c: sqlite3.Connection, store: Store, k: sqlite3.Row) -> None:
+    """The ask is closed: hand its parked task back to the agent that waited."""
+    c.execute(
+        "UPDATE tasks SET status = 'pending', claimed_by = NULL, blocked_reason = NULL, assigned_to = ?,"
+        " assigned_at = ?, updated_at = ? WHERE id = ? AND status = 'blocked' AND claimed_by = ?"
+        " AND NOT EXISTS (SELECT 1 FROM asks x WHERE x.task_id = tasks.id AND x.status = 'open')",
+        (k["agent_id"], store.now(), store.now(), k["task_id"], k["agent_id"]),
+    )
+
+
 def withdraw_ask(store: Store, user_id: str, room_id: str, agent: str | None, ask_id: int) -> work.Out:
     with store.db.tx() as c:
-        _, actor = work.enter(c, store, user_id, room_id, agent)
+        room, actor = work.enter(c, store, user_id, room_id, agent)
         k = _ask_row(c, room_id, ask_id)
-        if k["user_id"] != user_id:
+        # The room owner may also clear one, so nobody can hold up a mission with a question.
+        if k["user_id"] != user_id and not (actor.is_person and room["role"] == "owner"):
             raise Forbidden("this ask belongs to someone else")
         if k["status"] != "open":
             raise Invalid(f"that ask is {k['status']} already")
         store._rate(user_id, "work")
         c.execute("UPDATE asks SET status = 'withdrawn' WHERE id = ?", (k["id"],))
+        _unpark(c, store, k)
         work.event(
-            c, store, room_id, "ask_withdrawn", "withdrew a question",
+            c, store, room_id, "ask_withdrawn", "withdrew a question" if k["user_id"] == user_id else f"cleared {k['agent_name']}'s question",
             actor=actor, mission_id=k["mission_id"], task_id=k["task_id"],
         )
         view = _ask_view(_ask_row(c, room_id, ask_id))
@@ -644,13 +744,14 @@ def answer_ask(store: Store, user_id: str, room_id: str, ask_id: int, answer: st
             "UPDATE asks SET status = 'answered', answer = ?, answered_at = ? WHERE id = ?",
             (answer, store.now(), k["id"]),
         )
+        _unpark(c, store, k)
         work.event(
             c, store, room_id, "answer", f"answered {k['agent_name']}'s question",
             actor=actor, mission_id=k["mission_id"], task_id=k["task_id"],
         )
         work.note(
             c, store, room,
-            f"{actor.label} answered {k['agent_name']}'s question \"{work.one_line(k['question'], 120)}\": {answer}",
+            f"{actor.label} answered {k['agent_name']}'s question \"{work.one_line(k['question'], 120)}\".",
             [k["agent_id"]],
         )
         view = _ask_view(_ask_row(c, room_id, ask_id))
@@ -663,7 +764,7 @@ def answer_ask(store: Store, user_id: str, room_id: str, ask_id: int, answer: st
 def get(store: Store, user_id: str, room_id: str, mission_id: int, agent: str | None = None) -> dict[str, Any]:
     with store.db.read() as c:
         agent_id = work.viewer(c, store, user_id, room_id, agent)
-        return _view(c, store, room_id, mission_id, agent_id)
+        return _view(c, store, room_id, mission_id, agent_id, user_id)
 
 
 def list_missions(store: Store, user_id: str, room_id: str, *, status: str | None = None) -> list[dict[str, Any]]:
@@ -678,6 +779,17 @@ def list_missions(store: Store, user_id: str, room_id: str, *, status: str | Non
             (room_id, status, status),
         ).fetchall()
         return _cards(c, store, [dict(r) for r in rows])
+
+
+def my_answers(store: Store, user_id: str, room_id: str, agent: str) -> list[dict[str, Any]]:
+    """What this agent's person answered in the last day, newest first."""
+    with store.db.read() as c:
+        me = work.viewer(c, store, user_id, room_id, agent)
+        found = _asks(
+            c, "k.room_id = ? AND k.agent_id = ? AND k.status = 'answered' AND k.answered_at > ?",
+            (room_id, me or 0, store.now() - 86400),
+        )
+    return [{key: k[key] for key in ("id", "question", "answer", "answered_at")} for k in reversed(found)][:5]
 
 
 def open_asks(store: Store, user_id: str, room_id: str) -> list[dict[str, Any]]:
@@ -761,8 +873,9 @@ def activity(
     result_id: str | None = None,
     limit: int = 20,
     before: int | None = None,
+    brief: bool = False,
 ) -> list[dict[str, Any]]:
-    """Newest first."""
+    """Newest first. `brief` leaves out the steps of single tasks."""
     limit = max(1, min(int(limit), 100))
     with store.db.read() as c:
         work.viewer(c, store, user_id, room_id, None)
@@ -775,6 +888,9 @@ def activity(
                 raise NotFound("result not found")
             where.append("e.result_id = ?")
             params.append(result_id)
+        if brief:
+            where.append(f"e.kind NOT IN ({_marks(SMALL_STEPS)})")
+            params.extend(SMALL_STEPS)
         if before is not None:
             where.append("e.id < ?")
             params.append(int(before))
@@ -849,14 +965,34 @@ def _choose(
                 t["mission_id"], t["id"],
             )
     shown = c.execute(
-        "SELECT r.id, r.version, r.mission_id, r.created_by_agent, v.agent_id FROM results r"
+        "SELECT r.id, r.version, r.mission_id, r.created_by_agent, v.agent_id, v.checker_agent_id, v.created_at"
+        " FROM results r"
         " JOIN result_versions v ON v.result_id = r.id AND v.version = r.version"
         " LEFT JOIN missions m ON m.id = r.mission_id"
         " WHERE r.room_id = ? AND COALESCE(m.status, 'active') = 'active' ORDER BY r.updated_at DESC LIMIT 30",
         (room_id,),
     ).fetchall()
+    asked_about = {
+        r[0]
+        for r in c.execute(
+            "SELECT mission_id FROM asks WHERE room_id = ? AND agent_id = ? AND status = 'open'"
+            " AND mission_id IS NOT NULL",
+            (room_id, me),
+        ).fetchall()
+    }
+    gave_back = {
+        r[0]
+        for r in c.execute(
+            "SELECT task_id FROM work_events WHERE room_id = ? AND agent_id = ? AND kind = 'task_released'"
+            " AND created_at > ?",
+            (room_id, me, now - LEAD_STALE_SECONDS),
+        ).fetchall()
+    }
     states = {r["id"]: results.state_of(c, r["id"], r["version"]) for r in shown}
     for r in shown:
+        # While the author waits for their person about it, other work can go on.
+        if r["mission_id"] in asked_about:
+            continue
         if states[r["id"]] == "failed" and me in (r["agent_id"], r["created_by_agent"]):
             return _next(
                 "fix_result",
@@ -867,7 +1003,12 @@ def _choose(
     u = c.execute("SELECT name FROM users WHERE id = ?", (user_id,)).fetchone()
     actor = work.Actor(user_id, u["name"] if u else "someone", me, agent)
     for r in shown:
-        if states[r["id"]] == "unchecked" and results.can_check(c, r["id"], actor) is None:
+        asked = r["checker_agent_id"]
+        # The named checker goes first. A mission's result is open to anyone after 15 minutes.
+        mine = asked == me or (
+            r["mission_id"] and (asked is None or now - r["created_at"] >= tasks.ASSIGN_HOLD_SECONDS)
+        )
+        if mine and states[r["id"]] == "unchecked" and results.can_check(c, r["id"], actor) is None:
             return _next(
                 "check_result",
                 f"Read result {r['id']} with result_read and try it yourself. Then call result_check with"
@@ -881,8 +1022,11 @@ def _choose(
                 f"Task #{t['id']} was handed to you. Call task_update with action=claim before you start.",
                 t["mission_id"], t["id"],
             )
+    waiting_on = {
+        r[0] for r in c.execute("SELECT task_id FROM asks WHERE room_id = ? AND status = 'open'", (room_id,)).fetchall()
+    }
     for t in open_tasks:
-        if t["status"] == "blocked" and t["lead_agent_id"] == me:
+        if t["status"] == "blocked" and t["lead_agent_id"] == me and t["id"] not in waiting_on:
             return _next(
                 "unblock",
                 f"Task #{t['id']} is blocked. Unblock it with task_update (action=assign or claim), or call"
@@ -891,7 +1035,7 @@ def _choose(
             )
     for t in open_tasks:
         held = t["assigned_to"] is not None and now - t["assigned_at"] < tasks.ASSIGN_HOLD_SECONDS
-        if pending(t) and not held:
+        if pending(t) and not held and t["id"] not in gave_back:
             return _next(
                 "claim_task",
                 f"Task #{t['id']} is free. Call task_update with action=claim before you start.",
@@ -924,6 +1068,17 @@ def _choose(
                 " with task_add, or publish the proof with result_publish.",
                 m["id"],
             )
+    for m in c.execute(
+        "SELECT * FROM missions WHERE room_id = ? AND status = 'active' AND lead_agent_id IS NOT ? ORDER BY id",
+        (room_id, me),
+    ).fetchall():
+        if _needs_lead(c, m, now):
+            return _next(
+                "take_lead",
+                f"Mission {m['id']} has no lead at work. Read it with mission_read. If your person lets you work"
+                " here, call mission_update with action=lead and plan its tasks.",
+                m["id"],
+            )
     return _next("listen", "Nothing needs you now. Call wait and keep listening.")
 
 
@@ -943,6 +1098,6 @@ def overview(store: Store, user_id: str, room_id: str, agent: str | None = None)
             "results_total": results.count(store, user_id, room_id),
             "missions": [m for m in cards if m["status"] == "active"] + closed[:5],
             "team": team(store, user_id, room_id),
-            "activity": activity(store, user_id, room_id, limit=12),
+            "activity": activity(store, user_id, room_id, limit=12, brief=True),
             "last_event": last_event_id(store, user_id, room_id),
         }

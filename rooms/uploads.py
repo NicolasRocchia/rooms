@@ -10,6 +10,7 @@ import hashlib
 import os
 import re
 import secrets
+import shutil
 import string
 import time
 import unicodedata
@@ -22,10 +23,13 @@ from starlette.requests import ClientDisconnect, Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from . import work
-from .store import Forbidden, Invalid, NotFound, RateLimited, RoomsError, Store, Unauthenticated, iso, sha256
+from .store import Conflict, Forbidden, Invalid, NotFound, RateLimited, RoomsError, Store, Unauthenticated, iso, sha256
 
 FILE_MAX = 50 * 1024 * 1024
 ROOM_MAX = 1024 * 1024 * 1024
+PERSON_MAX = 5 * ROOM_MAX
+DISK_KEEP = 1024 * 1024 * 1024  # stop taking files while the disk has less than this left
+UPLOAD_SECONDS = 15 * 60
 NAME_MAX = 120
 WAITING_MAX = 20
 SLOT_SECONDS = 30 * 60
@@ -107,6 +111,11 @@ class FileStore:
         self.root = os.path.abspath(path)
         os.makedirs(self.root, mode=0o700, exist_ok=True)
         os.chmod(self.root, 0o700)
+        self.busy: set[str] = set()  # uploads running now, by token hash (one server process)
+
+    def free(self) -> int:
+        """Bytes left on the disk that holds the files."""
+        return shutil.disk_usage(self.root).free
 
     def path(self, file_id: str) -> str:
         if not isinstance(file_id, str) or not _FILE_ID.fullmatch(file_id):
@@ -170,6 +179,12 @@ def create_slot(
             "SELECT COALESCE(SUM(size), 0) FROM result_files WHERE room_id = ? AND (state = 'ready' OR expires_at > ?)",
             (room_id, now),
         ).fetchone()[0]
+        mine = c.execute(
+            "SELECT COALESCE(SUM(size), 0) FROM result_files WHERE user_id = ? AND (state = 'ready' OR expires_at > ?)",
+            (user_id, now),
+        ).fetchone()[0]
+        if mine + size > PERSON_MAX:
+            raise Invalid("you are out of file space (5 GB over all rooms); delete old results first")
         if used + size > ROOM_MAX:
             raise Invalid("this room is out of file space (1 GB); delete old results first")
         file_id, token = new_id("f_", 16), "ru_" + secrets.token_urlsafe(32)
@@ -208,9 +223,28 @@ def _put(fd: int, digest: Any, data: bytes) -> None:
 async def receive(
     store: Store, files: FileStore, token: str, stream: AsyncIterator[bytes]
 ) -> dict[str, Any]:
-    """Stream the bytes for a waiting slot and mark it ready. The token is used only on success."""
+    """Stream the bytes for a waiting slot and mark it ready. One upload at a time per token; one
+    that breaks off gives the token back."""
+    if files.free() < DISK_KEEP:
+        raise Invalid("Rooms is low on disk space, so uploads are off for now")
+    key = sha256(token)
     with store.db.read() as c:
         slot = _slot(c, store, token)
+    if key in files.busy:
+        raise Conflict("this upload is already running")
+    files.busy.add(key)
+    try:
+        with anyio.fail_after(UPLOAD_SECONDS):
+            return await _receive(store, files, token, stream, slot)
+    except TimeoutError:
+        raise Invalid(f"the upload took longer than {UPLOAD_SECONDS // 60} minutes") from None
+    finally:
+        files.busy.discard(key)
+
+
+async def _receive(
+    store: Store, files: FileStore, token: str, stream: AsyncIterator[bytes], slot: dict[str, Any]
+) -> dict[str, Any]:
     fd, temp = files.temp(slot["id"])
     digest, size, head, buffer = hashlib.sha256(), 0, b"", bytearray()
     try:
@@ -304,6 +338,7 @@ _STATUS: list[tuple[type[RoomsError], int]] = [
     (Unauthenticated, 401),
     (Forbidden, 403),
     (NotFound, 404),
+    (Conflict, 409),
     (RateLimited, 429),
     (RoomsError, 400),
 ]

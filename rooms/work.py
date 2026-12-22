@@ -197,6 +197,12 @@ def release_member(
             f" WHERE room_id = ? AND status = 'in_progress' AND claimed_by IN ({marks})",
             [now, room_id, *agent_ids],
         )
+        c.execute(  # tasks that waited for this person's answer
+            "UPDATE tasks SET status = 'pending', claimed_by = NULL, blocked_reason = NULL, updated_at = ?"
+            f" WHERE room_id = ? AND status = 'blocked' AND claimed_by IN ({marks})"
+            " AND EXISTS (SELECT 1 FROM asks k WHERE k.task_id = tasks.id AND k.status = 'open')",
+            [now, room_id, *agent_ids],
+        )
         c.execute(
             f"UPDATE tasks SET assigned_to = NULL, assigned_at = NULL WHERE room_id = ? AND assigned_to IN ({marks})",
             [room_id, *agent_ids],

@@ -358,6 +358,7 @@ CREATE TABLE IF NOT EXISTS result_versions (
     html               TEXT,
     links              TEXT NOT NULL DEFAULT '[]',
     source_message_id  INTEGER,
+    checker_agent_id   INTEGER REFERENCES agents(id) ON DELETE SET NULL,
     user_id            TEXT NOT NULL REFERENCES users(id),
     agent_id           INTEGER REFERENCES agents(id) ON DELETE SET NULL,
     created_at         INTEGER NOT NULL,
@@ -480,6 +481,8 @@ MIGRATIONS: list[tuple[str, str, str]] = [
     ("tasks", "assigned_at", "INTEGER"),
     ("tasks", "stalls", "INTEGER NOT NULL DEFAULT 0"),
     ("tasks", "result_id", "TEXT REFERENCES results(id) ON DELETE SET NULL"),
+    # The agent the publisher asked to check this version.
+    ("result_versions", "checker_agent_id", "INTEGER REFERENCES agents(id) ON DELETE SET NULL"),
     # The room's newest message id when the memory was saved. NULL on rows saved before it
     # existed: those count newer messages by time, and nothing is backfilled.
     ("room_memory", "last_message_id", "INTEGER"),

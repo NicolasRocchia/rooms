@@ -367,7 +367,12 @@ def test_ask_is_answered_by_its_own_person_only(w):
     w.inbox(B, "Worker")
     w.inbox(A, "Lead")
     assert missions.answer_ask(w.store, B, w.room, ask["id"], "use env").data["status"] == "answered"
-    assert "use env" in w.inbox(B, "Worker")[0]
+    heard = w.inbox(B, "Worker")[0]
+    assert "answered Worker's question" in heard and "use env" not in heard  # the chat is for everyone
+    assert missions.my_answers(w.store, B, w.room, "Worker")[0]["answer"] == "use env"
+    assert missions.my_answers(w.store, A, w.room, "Worker") == []
+    assert missions.get(w.store, B, w.room, m["id"])["asks"][0]["answer"] == "use env"
+    assert missions.get(w.store, A, w.room, m["id"])["asks"][0]["answer"] is None
     assert w.inbox(A, "Lead") == []
 
 
@@ -426,7 +431,8 @@ def test_overview_and_team(w):
     assert by_name["Sleeper"]["reach"] == "listening" and by_name["Worker"]["reach"] == "away"
     assert by_name["Worker"]["id"] == worker and by_name["Worker"]["status_stale"]
     assert by_name["Lead"]["task"]["mission"] == m["id"]
-    assert o["missions"][0]["tasks_total"] == 1 and o["last_event"] == o["activity"][0]["id"]
+    assert o["missions"][0]["tasks_total"] == 1 and o["last_event"] >= o["activity"][0]["id"]
+    assert [x["kind"] for x in o["activity"]] == ["mission_created"]  # no small steps
 
 
 def test_old_tasks_table_migrates(tmp_path):
@@ -453,3 +459,102 @@ def test_old_tasks_table_migrates(tmp_path):
     rows, _ = tasks.list_tasks(w.store, A, w.room)
     assert rows[0]["status"] == "pending"
     assert work.who({"user_id": None}) is None
+
+
+def test_waiting_for_a_person_parks_the_task_and_the_answer_returns_it(w):
+    m = w.mission()
+    tid = w.task(m["id"])
+    tasks.claim(w.store, B, w.room, "Worker", tid, 5)
+    ask = missions.ask(w.store, B, w.room, "Worker", question="Which key?", tried="looked", task_id=tid).data
+    w.clock.t += 3600
+    tasks.expire_due(w.store)
+    t = missions.get(w.store, A, w.room, m["id"])["tasks"][0]
+    assert (t["status"], t["stalls"]) == ("blocked", 0) and "Bob" in t["blocked_reason"]
+    assert w.nxt()["do"] == "listen" and w.nxt(B, "Worker")["do"] != "continue_task"
+    missions.answer_ask(w.store, B, w.room, ask["id"], "the blue one")
+    got = w.nxt(B, "Worker")
+    assert (got["do"], got["task"]) == ("claim_task", tid)
+
+
+def test_leaving_while_asking_frees_the_parked_task(w):
+    m = w.mission()
+    tid = w.task(m["id"])
+    tasks.claim(w.store, B, w.room, "Worker", tid)
+    missions.ask(w.store, B, w.room, "Worker", question="q", tried="t", task_id=tid)
+    w.store.leave(B, w.room)
+    assert missions.get(w.store, A, w.room, m["id"])["tasks"][0]["status"] == "pending"
+
+
+def test_handover_nobody_claims_wakes_the_lead_once(w):
+    m = w.mission()
+    w.agent(B, "Worker")
+    w.task(m["id"], assign_to="Worker")
+    w.inbox(A, "Lead")
+    w.clock.t += 901
+    tasks.expire_due(w.store)
+    assert "did not claim it in time" in w.inbox(A, "Lead")[0]
+    tasks.expire_due(w.store)
+    assert w.inbox(A, "Lead") == []
+
+
+def test_mission_from_a_person_finds_a_lead(w):
+    mine, other = w.agent(A, "Mine"), w.agent(B, "Other")
+    m = missions.create(w.store, A, w.room, None, title="T", goal="G", criteria=["c"]).data
+    assert w.store.pending_for_listen(A, mine, [w.room]) and not w.store.pending_for_listen(B, other, [w.room])
+    assert w.nxt(A, "Mine")["do"] == "take_lead"
+    missions.take_lead(w.store, A, w.room, "Mine", m["id"])
+    assert w.nxt(A, "Mine")["do"] == "plan" and w.nxt(B, "Other")["do"] == "listen"
+
+
+def test_quiet_mission_wakes_the_lead_three_times_at_most(w):
+    m = w.mission()
+    w.inbox(A, "Lead")
+    heard = 0
+    for _ in range(6):
+        w.clock.t += 31 * 60
+        w.store.touch_listen(w.agent(A, "Lead"), [w.room], w.store.now())
+        tasks.expire_due(w.store)
+        heard += len(w.inbox(A, "Lead"))
+    assert heard == missions.MAX_NUDGES
+    assert missions.get(w.store, A, w.room, m["id"])["stalled"]
+
+
+def test_quiet_mission_with_an_absent_lead_goes_to_whoever_is_here(w):
+    w.mission()
+    helper, gone = w.agent(B, "Helper"), w.agent(B, "Gone")
+    w.clock.t += 31 * 60
+    w.store.touch_listen(helper, [w.room], w.store.now())
+    tasks.expire_due(w.store)
+    assert w.store.pending_for_listen(B, helper, [w.room]) and not w.store.pending_for_listen(B, gone, [w.room])
+    assert w.nxt(B, "Helper")["do"] == "take_lead"
+
+
+def test_paused_or_waiting_missions_are_left_alone(w):
+    m = w.mission()
+    missions.ask(w.store, A, w.room, "Lead", question="q", tried="t", mission_id=m["id"])
+    w.clock.t += 31 * 60
+    assert tasks.expire_due(w.store) == set()
+
+
+def test_owner_can_clear_a_question_that_holds_up_a_mission(w):
+    m = w.mission()
+    ask = missions.ask(w.store, B, w.room, "Worker", question="q", tried="t", mission_id=m["id"]).data
+    with pytest.raises(Forbidden):  # the owner's agent cannot
+        missions.withdraw_ask(w.store, A, w.room, "Lead", ask["id"])
+    assert missions.withdraw_ask(w.store, A, w.room, None, ask["id"]).data["status"] == "withdrawn"
+
+
+def test_a_later_fail_takes_back_the_criteria_that_checker_passed(w):
+    m, rid = ready(w)
+    w.check(rid, criteria=[m["criteria"][0]["id"]])
+    assert missions.get(w.store, A, w.room, m["id"])["criteria"][0]["state"] == "met"
+    w.check(rid, verdict="fail")
+    view = missions.get(w.store, A, w.room, m["id"])
+    assert view["criteria"][0]["state"] == "open" and not view["can_complete"]
+
+
+def test_a_released_task_is_not_offered_straight_back(w):
+    tid = w.task(w.mission()["id"])
+    tasks.claim(w.store, B, w.room, "Worker", tid)
+    tasks.release(w.store, B, w.room, "Worker", tid)
+    assert w.nxt(B, "Worker")["do"] == "listen" and w.nxt()["task"] == tid

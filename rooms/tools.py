@@ -611,7 +611,7 @@ def register_tools(mcp: FastMCP, app: App) -> None:
             except InvalidInvite as exc:
                 raise InvalidInvite(invite_error_text(exc)) from exc
             if agent:
-                listening.active(store.agent(user["id"], agent)["id"], room["id"])
+                listening.active(store.bring_agent(user["id"], room["id"], agent), room["id"])
             return {"room": store.room_summary(room), "next": NEXT_LISTEN}
 
     @mcp.tool(
@@ -836,7 +836,7 @@ def register_tools(mcp: FastMCP, app: App) -> None:
             watched = {**notices(set(rooms or ()) - set(info), user["id"]), **info}
             hint = NEXT_STOPPED if stopped else for_sleeper(next_step(msgs, watched, quiet), sleeping)
             # wait only returns a Rooms note to the agent it is for: it means there is work.
-            called = sorted({m["room"] for m in msgs if m["kind"] == "system"})
+            called = sorted({m["room"] for m in msgs if m["kind"] == "system" and not m["body"].endswith(" joined")})
             if called and not stopped and not any(r["paused"] for r in watched.values()):
                 hint = NEXT_WORK.format(rooms=", ".join(called)) + " " + hint
             return {"messages": msgs, "rooms": info, "next": hint}

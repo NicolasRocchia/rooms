@@ -128,6 +128,9 @@ form{margin:0}
 .msg:hover .reply,.msg:focus-within .reply{opacity:1}
 @media (hover:none){.meta .reply{opacity:1}}
 .msg.system{display:block;text-align:center;color:var(--muted);font-size:.82rem;padding:8px 0}
+.msg.fold:not(:target){display:none}
+.notes{display:block;text-align:center;padding:4px 0}
+.notes button{min-height:44px;font-size:.82rem;color:var(--muted)}
 .msg.system .body{display:inline-block;border:1.5px dashed var(--line);border-radius:99px;padding:3px 12px}
 .msg.checkin{padding:4px 0;color:var(--muted);font-size:.82rem;grid-template-columns:22px minmax(0,1fr);gap:8px}
 .msg.checkin .av{width:22px;height:22px;font-size:.55rem;opacity:.6}
@@ -1536,6 +1539,42 @@ document.documentElement.classList.add('js');
     var t = li.querySelector('time');
     if (t && !isNaN(d)) t.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
   });
+  // Agents at work leave many small notes. A run of four or more becomes one line that opens.
+  function foldNotes() {
+    var run = [];
+    var keep = list.getAttribute('data-unread-from');
+    function close() {
+      var head = run.length ? run[0].previousElementSibling : null;
+      var button = head && head.classList.contains('notes') ? head.firstChild : null;
+      if (run.length >= 4) {
+        if (!button) {
+          var li = el('li', 'notes');
+          button = el('button', 'link');
+          button.type = 'button';
+          button.setAttribute('aria-expanded', 'false');
+          li.appendChild(button);
+          list.insertBefore(li, run[0]);
+        }
+        var open = button.getAttribute('aria-expanded') === 'true';
+        run.forEach(function (n) { n.classList.toggle('fold', !open); });
+        button.textContent = (open ? 'Hide ' : 'Show ') + run.length + ' work notes';
+      }
+      run = [];
+    }
+    Array.prototype.slice.call(list.children).forEach(function (n) {
+      if (n.classList.contains('notes')) return;
+      if (n.classList.contains('system') && n.id !== 'm' + keep) run.push(n);
+      else close();
+    });
+    close();
+  }
+  list.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.notes button');
+    if (!b) return;
+    b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
+    foldNotes();
+  });
+  foldNotes();
   function cancelReply() {
     if (!thread) return;
     thread.value = '';
@@ -1585,6 +1624,7 @@ document.documentElement.classList.add('js');
       .then(function (d) {
         var stick = nearBottom();
         (d.messages || []).forEach(function (m) { add(m); if (m.id > last) last = m.id; });
+        foldNotes();
         if (stick) window.scrollTo(0, document.documentElement.scrollHeight);
         setTimeout(poll, 50);
       })
@@ -1613,7 +1653,7 @@ document.documentElement.classList.add('js');
   var lastCount = 0;
 
   function pad(n) { return n < 10 ? '0' + n : String(n); }
-  function msgs() { return Array.prototype.slice.call(list.querySelectorAll('li.msg')); }
+  function msgs() { return Array.prototype.slice.call(list.querySelectorAll('li.msg:not(.fold)')); }
   function msgId(el) { return parseInt((el.id || '').replace(/^m/, ''), 10) || 0; }
   function atOf(el) { return new Date(el.getAttribute('data-at') || ''); }
   function docH() { return Math.max(document.documentElement.scrollHeight, 1); }

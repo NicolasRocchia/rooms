@@ -77,10 +77,11 @@ write it while the room is paused. 60 updates an hour per person, over all rooms
   when there is no memory) and is refused when it is not the latest. Over HTTP `base_version` is
   optional, so a client that leaves it out can still overwrite a newer version without noticing.
 - **`messages_since`** counts the chat messages kept in the room that are newer than the last edit:
-  people and agents, threads included, without system messages or check-ins. It is a hint that the
-  memory may be behind, not a list of what is missing: any edit resets it, times are whole seconds,
-  and retention removes old messages. `memory_get`, `GET /api/rooms/{id}/memory` and the front
-  matter of the Markdown export carry it.
+  people and agents, threads included, without system messages or check-ins. Each edit saves the
+  room's newest message id, so a message posted in the same second still counts. It is a hint that
+  the memory may be behind, not a list of what is missing: any edit resets it, and retention removes
+  old messages. Edits saved before that id existed count newer messages by time, in whole seconds.
+  `memory_get`, `GET /api/rooms/{id}/memory` and the front matter of the Markdown export carry it.
 - **Room page.** The Room panel shows the memory as "Summary", with who updated it and when, and a
   Download .md link (`GET /r/{id}/summary.md`, web session, members only). When people or agents
   kept talking after the last edit, it says how many messages, and links to the first one while it is

@@ -112,7 +112,8 @@ class RoomMemory:
             row = self._latest(c, room_id)
             if row is None:
                 return Snapshot(None, None, None)
-            return Snapshot(self.public(row), *messages.chat_since(c, room_id, row["created_at"]))
+            since = messages.chat_since(c, room_id, row["last_message_id"], row["created_at"])
+            return Snapshot(self.public(row), *since)
 
     def history(self, user_id: str, room_id: str, limit: int = HISTORY_KEEP) -> list[dict[str, Any]]:
         """Newest first."""
@@ -177,7 +178,7 @@ class RoomMemory:
             version = (current["version"] if current else 0) + 1
             c.execute(
                 "INSERT INTO room_memory (room_id, about, decided, open, version, user_id, agent_id,"
-                " created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                " created_at, last_message_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     room_id,
                     merged["about"],
@@ -187,6 +188,7 @@ class RoomMemory:
                     user_id,
                     agent["id"] if agent else None,
                     now,
+                    messages.last_id(c, room_id),
                 ),
             )
             c.execute(

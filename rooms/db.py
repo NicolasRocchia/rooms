@@ -175,7 +175,8 @@ CREATE TABLE IF NOT EXISTS room_memory (
     version     INTEGER NOT NULL,
     user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     agent_id    INTEGER REFERENCES agents(id) ON DELETE SET NULL,
-    created_at  INTEGER NOT NULL
+    created_at  INTEGER NOT NULL,
+    last_message_id INTEGER
 );
 CREATE INDEX IF NOT EXISTS room_memory_room ON room_memory(room_id, id);
 
@@ -287,6 +288,9 @@ MIGRATIONS: list[tuple[str, str, str]] = [
     ("members", "visited_at", "INTEGER"),
     # Tie-breaker for visits in the same second: a per-person counter, higher = later.
     ("members", "visit_seq", "INTEGER"),
+    # The room's newest message id when the memory was saved. NULL on rows saved before it
+    # existed: those count newer messages by time, and nothing is backfilled.
+    ("room_memory", "last_message_id", "INTEGER"),
 ]
 
 

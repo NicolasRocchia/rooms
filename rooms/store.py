@@ -81,6 +81,11 @@ DEFAULT_LIMITS: dict[str, tuple[int, int]] = {
     "device_view": (30, 60),
     "status": (60, 60),
     "memory": (60, 3600),
+    "mission": (30, 3600),
+    "work": (240, 3600),
+    "result": (60, 3600),
+    "upload": (120, 3600),
+    "ask": (20, 3600),
 }
 
 STATUSES = ("working", "done", "needs_you")
@@ -511,6 +516,11 @@ _LIMIT_TEXT = {
     "device_view": "too many code lookups",
     "status": "too many status updates",
     "memory": "too many memory updates",
+    "mission": "too many new missions",
+    "work": "too many mission changes",
+    "result": "too many results",
+    "upload": "too many uploads",
+    "ask": "too many asks",
 }
 
 
@@ -577,6 +587,9 @@ class Store:
             ).fetchone()
             or c.execute(
                 "SELECT 1 FROM tasks WHERE created_by_user = ? LIMIT 1", (pokebots_sub,)
+            ).fetchone()
+            or c.execute(
+                "SELECT 1 FROM work_events WHERE user_id = ? LIMIT 1", (pokebots_sub,)
             ).fetchone()
             or c.execute(
                 "SELECT 1 FROM room_memory WHERE user_id = ? LIMIT 1", (pokebots_sub,)
@@ -1322,6 +1335,9 @@ class Store:
             ).fetchall():
                 if room_id in json.loads(r["rooms"]):
                     c.execute("UPDATE listen_tokens SET revoked = 1 WHERE id = ?", (r["id"],))
+            from . import work  # here, because work imports this module
+
+            work.release_member(c, self.now(), room, user_id, agent_ids)
 
     # ---- invites -----------------------------------------------------
 
@@ -2288,6 +2304,7 @@ class Store:
             c.execute("DELETE FROM agent_devices WHERE expires_at <= ?", (now,))
             c.execute("DELETE FROM agent_tokens WHERE expires_at <= ?", (now,))
             c.execute("DELETE FROM listen_tokens WHERE expires_at <= ?", (now,))
+            c.execute("DELETE FROM file_tickets WHERE expires_at <= ?", (now,))
         return removed
 
     # ---- contacts, direct user invites, and agent opt-in -------------

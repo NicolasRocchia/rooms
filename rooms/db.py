@@ -260,6 +260,190 @@ CREATE TABLE IF NOT EXISTS agent_invite_opt_in (
     updated_at     INTEGER NOT NULL,
     PRIMARY KEY (user_id, agent_name)
 );
+
+-- ---- results, missions and coordination (docs/results-missions.md) ----
+
+-- A quiet system note that wakes these agents only (delegation, stalls, checks, answers).
+CREATE TABLE IF NOT EXISTS message_targets (
+    message_id  INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    agent_id    INTEGER NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+    PRIMARY KEY (message_id, agent_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS missions (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    room_id            TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    title              TEXT NOT NULL,
+    goal               TEXT NOT NULL,
+    may_do             TEXT NOT NULL DEFAULT '',
+    ask_first          TEXT NOT NULL DEFAULT '',
+    status             TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'done', 'stopped')),
+    lead_agent_id      INTEGER REFERENCES agents(id) ON DELETE SET NULL,
+    created_by_user    TEXT NOT NULL REFERENCES users(id),
+    created_by_agent   INTEGER REFERENCES agents(id) ON DELETE SET NULL,
+    source_message_id  INTEGER,
+    result_id          TEXT,
+    outcome            TEXT NOT NULL DEFAULT '',
+    closed_by_user     TEXT REFERENCES users(id),
+    closed_by_agent    INTEGER REFERENCES agents(id) ON DELETE SET NULL,
+    created_at         INTEGER NOT NULL,
+    updated_at         INTEGER NOT NULL,
+    closed_at          INTEGER
+);
+CREATE INDEX IF NOT EXISTS missions_room ON missions(room_id, status, id);
+
+CREATE TABLE IF NOT EXISTS mission_criteria (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    mission_id  INTEGER NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+    position    INTEGER NOT NULL,
+    text        TEXT NOT NULL,
+    UNIQUE (mission_id, position)
+);
+
+-- Append-only: a changed mind is a new decision, never an edit.
+CREATE TABLE IF NOT EXISTS mission_decisions (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    mission_id  INTEGER NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+    decision    TEXT NOT NULL,
+    why         TEXT NOT NULL,
+    user_id     TEXT NOT NULL REFERENCES users(id),
+    agent_id    INTEGER REFERENCES agents(id) ON DELETE SET NULL,
+    created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mission_decisions_mission ON mission_decisions(mission_id, id);
+
+-- An agent asking its own person (user_id). Only that person can answer, on the web page.
+CREATE TABLE IF NOT EXISTS asks (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    room_id      TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    mission_id   INTEGER REFERENCES missions(id) ON DELETE CASCADE,
+    task_id      INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
+    kind         TEXT NOT NULL CHECK (kind IN ('blocker', 'permission', 'decision')),
+    question     TEXT NOT NULL,
+    tried        TEXT NOT NULL,
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    agent_id     INTEGER NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+    status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'answered', 'withdrawn')),
+    answer       TEXT NOT NULL DEFAULT '',
+    created_at   INTEGER NOT NULL,
+    answered_at  INTEGER
+);
+CREATE INDEX IF NOT EXISTS asks_room ON asks(room_id, status);
+CREATE INDEX IF NOT EXISTS asks_user ON asks(user_id, status);
+
+CREATE TABLE IF NOT EXISTS results (
+    id                TEXT PRIMARY KEY,
+    room_id           TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    mission_id        INTEGER REFERENCES missions(id) ON DELETE SET NULL,
+    version           INTEGER NOT NULL,
+    created_by_user   TEXT NOT NULL REFERENCES users(id),
+    created_by_agent  INTEGER REFERENCES agents(id) ON DELETE SET NULL,
+    created_at        INTEGER NOT NULL,
+    updated_at        INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS results_room ON results(room_id, updated_at);
+CREATE INDEX IF NOT EXISTS results_mission ON results(mission_id);
+
+-- Versions are immutable. A new version starts unchecked.
+CREATE TABLE IF NOT EXISTS result_versions (
+    result_id          TEXT NOT NULL REFERENCES results(id) ON DELETE CASCADE,
+    version            INTEGER NOT NULL,
+    title              TEXT NOT NULL,
+    summary            TEXT NOT NULL,
+    changed            TEXT NOT NULL DEFAULT '',
+    why                TEXT NOT NULL DEFAULT '',
+    failed             TEXT NOT NULL DEFAULT '',
+    verified           TEXT NOT NULL DEFAULT '',
+    note               TEXT NOT NULL DEFAULT '',
+    html               TEXT,
+    links              TEXT NOT NULL DEFAULT '[]',
+    source_message_id  INTEGER,
+    user_id            TEXT NOT NULL REFERENCES users(id),
+    agent_id           INTEGER REFERENCES agents(id) ON DELETE SET NULL,
+    created_at         INTEGER NOT NULL,
+    PRIMARY KEY (result_id, version)
+);
+
+-- Private uploads. The bytes live in the uploads folder under the file id; a row is
+-- 'waiting' until its one-time upload token (hash only) is used.
+CREATE TABLE IF NOT EXISTS result_files (
+    id          TEXT PRIMARY KEY,
+    room_id     TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    user_id     TEXT NOT NULL REFERENCES users(id),
+    agent_id    INTEGER REFERENCES agents(id) ON DELETE SET NULL,
+    name        TEXT NOT NULL,
+    mime        TEXT NOT NULL,
+    size        INTEGER NOT NULL,
+    sha256      TEXT,
+    state       TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'ready')),
+    token_hash  TEXT UNIQUE,
+    expires_at  INTEGER NOT NULL,
+    created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS result_files_room ON result_files(room_id);
+
+CREATE TABLE IF NOT EXISTS result_version_files (
+    result_id  TEXT NOT NULL,
+    version    INTEGER NOT NULL,
+    file_id    TEXT NOT NULL REFERENCES result_files(id) ON DELETE CASCADE,
+    position   INTEGER NOT NULL,
+    caption    TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (result_id, version, file_id),
+    FOREIGN KEY (result_id, version) REFERENCES result_versions(result_id, version) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS result_version_files_file ON result_version_files(file_id);
+
+-- A check by someone who did not do the work, pinned to one version.
+CREATE TABLE IF NOT EXISTS result_checks (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    result_id   TEXT NOT NULL,
+    version     INTEGER NOT NULL,
+    verdict     TEXT NOT NULL CHECK (verdict IN ('pass', 'fail')),
+    how         TEXT NOT NULL,
+    user_id     TEXT NOT NULL REFERENCES users(id),
+    agent_id    INTEGER REFERENCES agents(id) ON DELETE SET NULL,
+    created_at  INTEGER NOT NULL,
+    FOREIGN KEY (result_id, version) REFERENCES result_versions(result_id, version) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS result_checks_result ON result_checks(result_id, version, id);
+
+CREATE TABLE IF NOT EXISTS result_check_criteria (
+    check_id      INTEGER NOT NULL REFERENCES result_checks(id) ON DELETE CASCADE,
+    criterion_id  INTEGER NOT NULL REFERENCES mission_criteria(id) ON DELETE CASCADE,
+    PRIMARY KEY (check_id, criterion_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS result_check_criteria_criterion ON result_check_criteria(criterion_id);
+
+CREATE TABLE IF NOT EXISTS result_check_files (
+    check_id  INTEGER NOT NULL REFERENCES result_checks(id) ON DELETE CASCADE,
+    file_id   TEXT NOT NULL REFERENCES result_files(id) ON DELETE CASCADE,
+    PRIMARY KEY (check_id, file_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS result_check_files_file ON result_check_files(file_id);
+
+-- Short-lived download tickets for agents: one person, one room. Membership is re-checked.
+CREATE TABLE IF NOT EXISTS file_tickets (
+    token_hash  TEXT PRIMARY KEY,
+    room_id     TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at  INTEGER NOT NULL
+);
+
+-- What happened, in order. The Overview page's activity list and live refresh read this.
+CREATE TABLE IF NOT EXISTS work_events (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    room_id     TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    kind        TEXT NOT NULL,
+    text        TEXT NOT NULL,
+    mission_id  INTEGER REFERENCES missions(id) ON DELETE CASCADE,
+    task_id     INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
+    result_id   TEXT REFERENCES results(id) ON DELETE CASCADE,
+    user_id     TEXT REFERENCES users(id) ON DELETE SET NULL,
+    agent_id    INTEGER REFERENCES agents(id) ON DELETE SET NULL,
+    created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS work_events_room ON work_events(room_id, id);
+CREATE INDEX IF NOT EXISTS work_events_mission ON work_events(mission_id, id);
 """
 
 # Columns added after a table first shipped: (table, column, declaration).
@@ -288,6 +472,14 @@ MIGRATIONS: list[tuple[str, str, str]] = [
     ("members", "visited_at", "INTEGER"),
     # Tie-breaker for visits in the same second: a per-person counter, higher = later.
     ("members", "visit_seq", "INTEGER"),
+    # Mission tasks: which mission, the brief, who it was handed to, how often its claim ran
+    # out, and the result that shows it was done. A plain task leaves these empty.
+    ("tasks", "mission_id", "INTEGER REFERENCES missions(id) ON DELETE CASCADE"),
+    ("tasks", "detail", "TEXT NOT NULL DEFAULT ''"),
+    ("tasks", "assigned_to", "INTEGER REFERENCES agents(id) ON DELETE SET NULL"),
+    ("tasks", "assigned_at", "INTEGER"),
+    ("tasks", "stalls", "INTEGER NOT NULL DEFAULT 0"),
+    ("tasks", "result_id", "TEXT REFERENCES results(id) ON DELETE SET NULL"),
     # The room's newest message id when the memory was saved. NULL on rows saved before it
     # existed: those count newer messages by time, and nothing is backfilled.
     ("room_memory", "last_message_id", "INTEGER"),
@@ -331,6 +523,7 @@ class Database:
                 "CREATE UNIQUE INDEX IF NOT EXISTS rooms_project ON rooms(owner_id, project_key)"
                 " WHERE project_key IS NOT NULL"
             )
+            self.conn.execute("CREATE INDEX IF NOT EXISTS tasks_mission ON tasks(mission_id, status)")
 
     @contextmanager
     def tx(self) -> Iterator[sqlite3.Connection]:

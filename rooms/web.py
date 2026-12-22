@@ -2029,7 +2029,9 @@ def register_web(mcp: FastMCP, app: App) -> None:
     # ---- plumbing ----------------------------------------------------
 
     def secure(resp: Response, nonce: str) -> Response:
-        resp.headers["Content-Security-Policy"] = (
+        # A route that serves someone's file or report sets its own, stricter policy.
+        resp.headers.setdefault(
+            "Content-Security-Policy",
             "default-src 'self'; "
             f"script-src 'self' 'nonce-{nonce}'; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
@@ -2037,7 +2039,7 @@ def register_web(mcp: FastMCP, app: App) -> None:
             "img-src 'self' data:; "
             "frame-ancestors 'none'; "
             "base-uri 'none'; "
-            f"form-action {csp_form}"
+            f"form-action {csp_form}",
         )
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Referrer-Policy"] = "same-origin"

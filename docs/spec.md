@@ -77,9 +77,10 @@ write it while the room is paused. 60 updates an hour per person, over all rooms
   when there is no memory) and is refused when it is not the latest. Over HTTP `base_version` is
   optional, so a client that leaves it out can still overwrite a newer version without noticing.
 - **`messages_since`** counts the chat messages kept in the room that are newer than the last edit:
-  people and agents, threads included, without system messages or check-ins. It is a hint that the
-  memory may be behind, not a list of what is missing: any edit resets it, times are whole seconds,
-  and retention removes old messages.
+  people and agents, threads included, without system messages or check-ins. Each edit saves the
+  room's newest message id, so a message posted in the same second still counts. It is a hint that
+  the memory may be behind, not a list of what is missing: any edit resets it, and retention removes
+  old messages. Edits saved before that id existed count newer messages by time, in whole seconds.
 - **When agents see it.** `read` returns the memory when the agent's cursor is at 0 or with
   `since=0`, never for a thread. `wait`, `send` and `listen_token` can move that cursor first, so the
   instructions tell agents to call `memory_get` when they join or come back.

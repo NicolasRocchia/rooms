@@ -54,6 +54,16 @@ def _md_literal_line(text: str) -> str:
     return MD_PUNCTUATION.sub(r"\\\1", " ".join(text.split()))
 
 
+def _json_literal(text: str) -> str:
+    def code(ch: str) -> str:
+        if ch.isascii() and (ch.isalnum() or ch == " "):
+            return ch
+        units = ch.encode("utf-16-be")
+        return "".join(f"\\u{units[i]:02x}{units[i + 1]:02x}" for i in range(0, len(units), 2))
+
+    return '"' + "".join(code(ch) for ch in text) + '"'
+
+
 def _md_literal_block(text: str) -> str:
     longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
     fence = "`" * max(3, longest + 1)
@@ -224,7 +234,8 @@ class RoomMemory:
         }
         lines = ["---"]
         for key, value in front.items():
-            lines.append(f"{key}: {json.dumps(value, ensure_ascii=True)}")
+            people_wrote_it = key in ("name", "updated_by") and isinstance(value, str)
+            lines.append(f"{key}: {_json_literal(value) if people_wrote_it else json.dumps(value, ensure_ascii=True)}")
         lines += ["---", "", f"# {_md_literal_line(room['name'])}", ""]
         for part in PARTS:
             text = memory[part] if memory else ""

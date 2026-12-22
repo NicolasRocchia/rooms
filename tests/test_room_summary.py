@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 
 import httpx
@@ -131,7 +132,7 @@ async def test_the_download_keeps_the_name_and_notes_literal(live: Live):
     }
     await live.call("alice", "memory_update", room=room, agent="Claude", base_version=0, **notes)
     text = live.web("alice").get(f"/r/{room}/summary.md").text
-    body = text.split("\n---\n", 1)[1]
+    front_text, body = text.split("\n---\n", 1)
     tokens = MarkdownIt("commonmark").parse(body)
 
     headings = [
@@ -146,7 +147,12 @@ async def test_the_download_keeps_the_name_and_notes_literal(live: Live):
     inline = [c for t in tokens if t.children for c in t.children]
     assert not [c for c in inline if c.type in ("image", "link_open", "html_inline")]
     assert not [t for t in tokens if t.type == "html_block"]
-    front = text.split("\n---\n", 1)[0].splitlines()
-    assert front[0] == "---" and [line.split(":", 1)[0] for line in front[1:]] == [
-        "room", "name", "source", "version", "updated_by", "updated_at", "messages_since"
-    ]
+    front = dict(line.split(": ", 1) for line in front_text.splitlines()[1:])
+    assert list(front) == ["room", "name", "source", "version", "updated_by", "updated_at", "messages_since"]
+    assert json.loads(front["name"]) == name and json.loads(front["updated_by"]) == live.label("alice", "Claude")
+
+    whole = MarkdownIt("commonmark").parse(text)
+    inline = [c for t in whole if t.children for c in t.children]
+    assert not [c for c in inline if c.type in ("image", "link_open", "html_inline")]
+    assert not [t for t in whole if t.type == "html_block"]
+    assert name not in front_text

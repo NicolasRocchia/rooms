@@ -3,13 +3,31 @@
 from __future__ import annotations
 
 import httpx
-from conftest import Live, add_member, make_room
+import pytest
+from conftest import USERS, Live, _free_port, add_member, make_room, run_live
 from fastmcp import Client
 from fastmcp.client.auth import BearerAuth
 
 from rooms import messages
+from rooms.config import Settings
 from rooms.memory import NEXT_MEMORY_SAME, NEXT_MEMORY_SAVED, NEXT_NO_MEMORY, NEXT_READ_MEMORY, STALE
 from rooms.tools import INSTRUCTIONS, MEMORY_RULE, NEXT_LISTEN, NEXT_NEW, NEXT_SLEEP_ON, STAY_RULE, skill_text
+
+
+@pytest.fixture(scope="module")
+def live(tmp_path_factory: pytest.TempPathFactory):
+    port = _free_port()
+    url = f"http://127.0.0.1:{port}"
+    settings = Settings(
+        auth_mode="dev",
+        base_url=url,
+        db_path=str(tmp_path_factory.mktemp("memory") / "rooms.db"),
+        dev_tokens={tok: user for tok, user in USERS.values()},
+        cookie_secure=False,
+        log_level="WARNING",
+    )
+    with run_live(settings, port) as server:
+        yield server
 
 
 async def _remember(live: Live, room: str, base: int = 0, who: str = "alice", agent: str = "Claude", **parts):

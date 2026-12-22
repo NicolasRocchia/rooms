@@ -5,6 +5,7 @@ from __future__ import annotations
 import httpx
 import pytest
 from conftest import USERS, Live, _free_port, make_room, run_live
+from markdown_it import MarkdownIt
 
 from rooms import messages
 from rooms.config import Settings
@@ -90,7 +91,7 @@ async def test_summary_download(live: Live):
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/markdown")
     assert r.headers["content-disposition"] == f'attachment; filename="{room}-summary.md"'
     assert r.headers["x-content-type-options"] == "nosniff"
-    assert "## Decided\n\nShip Friday\n" in r.text
+    assert "## Decided\n\n```text\nShip Friday\n```\n" in r.text
     headers = {"Authorization": f"Bearer {live.token('alice')}"}
     api = f"{live.url}/api/v1/rooms/{room}/memory"
     assert httpx.get(api, params={"format": "markdown"}, headers=headers).text == r.text
@@ -102,3 +103,33 @@ async def test_summary_download(live: Live):
     signed_out = live.web(None).get(f"/r/{room}/summary.md")
     assert signed_out.status_code == 303 and signed_out.headers["location"].startswith("/login?")
 
+
+async def test_the_download_keeps_the_name_and_notes_literal(live: Live):
+    name = "# Plan <img src=x onerror=alert(1)> ![x](https://example.com/n.png) [a]: /x *b*"
+    room = await make_room(live, "alice", name)
+    notes = {
+        "about": "## Not a section\n![tracker](https://example.com/t.png)\n<img src=https://example.com/i.png>",
+        "decided": "```\n# Escaped?\n````\n---\n~~~\n[link](https://example.com)",
+        "open": "[ref]: https://example.com/r\n<script>alert(1)</script>\n- a list\n\n> quote",
+    }
+    await live.call("alice", "memory_update", room=room, agent="Claude", base_version=0, **notes)
+    text = live.web("alice").get(f"/r/{room}/summary.md").text
+    body = text.split("\n---\n", 1)[1]
+    tokens = MarkdownIt("commonmark").parse(body)
+
+    headings = [
+        "".join(c.content for c in tokens[i + 1].children if c.type == "text")
+        for i, t in enumerate(tokens)
+        if t.type == "heading_open"
+    ]
+    assert headings == [name, "About", "Decided", "Open"]
+    blocks = [t for t in tokens if t.type == "fence"]
+    assert [b.info for b in blocks] == ["text"] * 3
+    assert [b.content for b in blocks] == [notes[p] + "\n" for p in ("about", "decided", "open")]
+    inline = [c for t in tokens if t.children for c in t.children]
+    assert not [c for c in inline if c.type in ("image", "link_open", "html_inline")]
+    assert not [t for t in tokens if t.type == "html_block"]
+    front = text.split("\n---\n", 1)[0].splitlines()
+    assert front[0] == "---" and [line.split(":", 1)[0] for line in front[1:]] == [
+        "room", "name", "source", "version", "updated_by", "updated_at", "messages_since"
+    ]

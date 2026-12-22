@@ -8,6 +8,7 @@ same membership checks as messages; exported as markdown for Agent Brain.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from typing import Any, NamedTuple
 
@@ -19,6 +20,7 @@ TITLES = {"about": "About", "decided": "Decided", "open": "Open"}
 PART_MAX = 1000
 HISTORY_KEEP = 20
 COMPACT_ABOUT = 160
+MD_PUNCTUATION = re.compile(r"([!-/:-@\[-`{-~])")
 STALE = "someone updated the room memory meanwhile (now version {version}); reload and try again"
 NEXT_READ_MEMORY = (
     "Read `memory` first to see what this room is about, what is decided and what is open. "
@@ -46,6 +48,16 @@ def memory_hint(memory: dict[str, Any] | None, messages_since: int | None, pause
     if messages_since and not paused:
         return f"{NEXT_READ_MEMORY} {NEXT_MEMORY_BEHIND.format(n=messages_since)}"
     return NEXT_READ_MEMORY
+
+
+def _md_literal_line(text: str) -> str:
+    return MD_PUNCTUATION.sub(r"\\\1", " ".join(text.split()))
+
+
+def _md_literal_block(text: str) -> str:
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}text\n{text}\n{fence}"
 
 
 def _clean(value: Any, part: str) -> str:
@@ -213,8 +225,8 @@ class RoomMemory:
         lines = ["---"]
         for key, value in front.items():
             lines.append(f"{key}: {json.dumps(value, ensure_ascii=True)}")
-        lines += ["---", "", f"# {' '.join(room['name'].split())}", ""]
+        lines += ["---", "", f"# {_md_literal_line(room['name'])}", ""]
         for part in PARTS:
             text = memory[part] if memory else ""
-            lines += [f"## {TITLES[part]}", "", text or "_Nothing yet._", ""]
+            lines += [f"## {TITLES[part]}", "", _md_literal_block(text) if text else "_Nothing yet._", ""]
         return "\n".join(lines)

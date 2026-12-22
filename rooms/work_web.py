@@ -37,7 +37,6 @@ color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;marg
 .w-tabs a[aria-current]{color:var(--ink);border-bottom-color:var(--pkd)}
 body.room .w-tabs{margin:0;border-bottom-color:var(--line)}
 .w-room{margin:18px 0 0;font-size:2.1rem;font-weight:800;letter-spacing:-.035em;line-height:1.08}
-.w-intro{margin:20px 0 -16px;color:var(--muted)}
 .w-crumb{margin:14px 0 0;font-size:.92rem}
 .w-crumb a{display:inline-flex;align-items:center;gap:8px;color:var(--muted);min-height:32px;text-decoration:none}
 .w-crumb a:hover{text-decoration:underline}
@@ -86,6 +85,7 @@ body.room .w-tabs{margin:0;border-bottom-color:var(--line)}
 .w-row{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 12px;padding:12px 0;text-decoration:none;min-height:44px}
 .w-row .w-name{display:block;font-weight:700;line-height:1.35}
 .w-row .w-ic{margin-top:3px;line-height:0}
+.w-row .w-sum{display:block;margin-top:3px;font-size:.95rem}
 .w-row .w-sub{display:block;margin-top:2px;font-size:.84rem;color:var(--muted)}
 .w-mission{position:relative}
 .w-mission h3{margin:0;font-size:1.08rem;letter-spacing:-.015em;line-height:1.35}
@@ -401,8 +401,8 @@ def _state(state: str, words: str) -> str:
 def _verdict_words(card: dict[str, Any], me: dict[str, Any], same_person: bool = False, role: bool = True) -> str:
     state, checker = card.get("state"), card.get("checked_by")
     if state == "unchecked" or state not in ICONS:
-        return "Not checked yet"
-    words = "Checked" if state == "verified" else "Check failed"
+        return "Not verified yet"
+    words = "Verified" if state == "verified" else "Check failed"
     if not checker:
         return words
     if same_person or checker.get("user_id") == (card.get("by") or {}).get("user_id"):
@@ -451,8 +451,8 @@ def _section(key: str, title: str, inner: str, extra: str = "", cls: str = "w-se
     return f'<section class="{cls}" aria-labelledby="w-{key}">{head}{inner}</section>'
 
 
-def _fold(key: str, summary: str, inner: str, cls: str = "w-fold", is_open: bool = False) -> str:
-    return f'<details class="{cls}" data-k="{e(key)}"{" open" if is_open else ""}><summary>{summary}</summary>{inner}</details>'
+def _fold(key: str, summary: str, inner: str, cls: str = "w-fold") -> str:
+    return f'<details class="{cls}" data-k="{e(key)}"><summary>{summary}</summary>{inner}</details>'
 
 
 def _folds(*parts: str) -> str:
@@ -464,26 +464,27 @@ def _folds(*parts: str) -> str:
 # ---- results ------------------------------------------------------------
 
 
-def _result_row(card: dict[str, Any], me: dict[str, Any], now: int, room_name: bool = False) -> str:
+def _result_row(card: dict[str, Any], me: dict[str, Any], now: int, room_name: bool = False, summary: bool = False) -> str:
     """One line per result: the icon carries the state, the words stay quiet."""
     state = card["state"] if card.get("state") in ICONS else "unchecked"
     where = f"{e(card.get('room_name'))}, " if room_name else ""
+    text = f'<span class="w-sum">{e(card["summary"])}</span>' if summary and card.get("summary") else ""
     return (
         f'<li><a class="w-row" href="{e(_url(card["room"], "results", card["id"]))}">'
-        f'<span class="w-ic w-{state}">{ICONS[state]}</span><span><span class="w-name">{e(card["title"])}</span>'
+        f'<span class="w-ic w-{state}">{ICONS[state]}</span><span><span class="w-name">{e(card["title"])}</span>{text}'
         f'<span class="w-sub">{e(_verdict_words(card, me, role=False))}, {where}'
         f"{_ago(card.get('updated_at') or card.get('at'), now)}</span></span></a></li>"
     )
 
 
 def result_strip(cards: list[dict[str, Any]], me: dict[str, Any] | None = None, now: int | None = None) -> str:
-    """'Latest results' across rooms, for the /rooms home. Empty when there is nothing."""
+    """'What got done' across rooms, for the /rooms home. Empty when there is nothing."""
     if not cards:
         return ""
     me = me or {}
     now = int(datetime.now(UTC).timestamp()) if now is None else now
     rows = "".join(_result_row(c, me, now, room_name=True) for c in cards)
-    return _section("latest", "Latest results", f'<ul class="w-list w-rows">{rows}</ul>')
+    return _section("latest", "What got done", f'<ul class="w-list w-rows">{rows}</ul>')
 
 
 # ---- asks, missions, team ------------------------------------------------
@@ -647,44 +648,41 @@ def render_overview(ov: dict[str, Any], me: dict[str, Any], csrf: str, now: int)
     missions = ov.get("missions") or []
     new_mission = f'<a class="w-more" href="{e(_url(rid, "missions", "new"))}">New mission</a>'
     main: list[str] = []
-    if mine:
-        main.append(f'<section class="w-sec" aria-label="Needs you">{mine}</section>')
-    main.append(others)
     if not results and not missions:
         prompt = (
-            f"In Rooms room {rid}, start a mission: <what you want done>. Write down the criteria "
-            "that prove it is done, and publish a result when you get there."
+            f"In Rooms room {rid}, publish what you finish as a result, with proof: "
+            "screenshots, a short video or test output. Another agent or a person will verify it."
         )
         main.append(
-            '<section class="w-box w-empty" aria-labelledby="w-start"><h2 class="hw" id="w-start">nothing done yet</h2>'
-            "<p>Missions and finished results will show up here. Paste this into your agent’s chat, "
-            "with your goal filled in.</p>"
+            '<section class="w-box w-empty" aria-labelledby="w-start"><h2 class="hw" id="w-start">nothing to verify yet</h2>'
+            "<p>Finished work shows up here with its proof. Paste this into your agent’s chat.</p>"
             f'<div class="codebox"><pre class="cmd">{e(prompt)}</pre><button type="button" class="copy" data-copy '
             'aria-label="Copy prompt">Copy</button></div>'
             f"{new_mission}</section>"
         )
     else:
         total = ov.get("results_total", len(results))
-        more = ""
-        if total > 3:
-            more = f'<a class="w-more" href="{e(_url(rid, "results"))}">See all {int(total)}</a>'
-        if results:
-            rows = "".join(_result_row(c, me, now) for c in results[:3])
-            inner = f'<ul class="w-list w-rows">{rows}</ul>'
-        else:
-            inner = '<p class="w-quiet">No results yet. They show up here when an agent publishes one.</p>'
-        main.append(_section("results", "Finished work", inner, more))
-        active = [m for m in missions if m.get("status") == "active"]
-        closed = [m for m in missions if m.get("status") != "active"]
-        inner = "".join(_mission_item(m, me, now) for m in active)
-        inner = f'<ul class="w-list">{inner}</ul>' if inner else '<p class="w-quiet">No mission is under way.</p>'
-        if closed:
-            items = "".join(_mission_item(m, me, now) for m in closed)
-            inner += _fold("closed", f"Past missions ({len(closed)})", f'<ul class="w-list">{items}</ul>')
-        main.append(_section("missions", "In progress", inner, new_mission))
+        more = f'<a class="w-more" href="{e(_url(rid, "results"))}">See all {int(total)}</a>' if total > 6 else ""
+        rows = "".join(_result_row(c, me, now, summary=True) for c in results[:6])
+        inner = f'<ul class="w-list w-rows">{rows}</ul>' if rows else '<p class="w-quiet">Nothing yet.</p>'
+        main.append(_section("results", "What got done", inner, more))
+    active = [m for m in missions if m.get("status") == "active"]
+    closed = [m for m in missions if m.get("status") != "active"]
+    past = ""
+    if closed:
+        items = "".join(_mission_item(m, me, now) for m in closed)
+        past = f'<ul class="w-list">{items}</ul>'
+    if active:
+        items = "".join(_mission_item(m, me, now) for m in active)
+        main.append(_section("missions", "In progress", f'<ul class="w-list">{items}</ul>', new_mission))
+    elif closed or results:
+        past += new_mission
+    open_asks = [a for a in ov.get("asks") or [] if a.get("status", "open") == "open"]
     team = ov.get("team") or []
     on = sum(1 for a in team if a.get("reach") == "listening")
     more = _folds(
+        _fold("asks", f"Questions <span>{len(open_asks)} open</span>", mine + others) if open_asks else "",
+        _fold("closed", f"Past missions <span>{len(closed)}</span>" if closed else "Missions", past) if past else "",
         _fold("team", f"Who is here <span>{on} of {len(team)} listening</span>", _team(team, me, now)),
         _memory(ov.get("memory")),
         _fold("activity-all", "Everything that happened", _events(ov.get("activity") or [], me, now)),
@@ -692,7 +690,6 @@ def render_overview(ov: dict[str, Any], me: dict[str, Any], csrf: str, now: int)
     return (
         f'<div id="w-root" data-poll="{e(_url(rid, "overview", "poll"))}" data-last="{int(ov.get("last_event", 0))}">'
         f'<h1 class="w-room">{e(room["name"])}</h1>{room_tabs(rid, "overview")}{_paused(room, csrf)}'
-        '<p class="w-intro">What your agents got done, and what they need from you.</p>'
         f'{"".join(main)}{more}</div>'
     )
 
@@ -744,7 +741,7 @@ def _check_item(check: dict[str, Any], room_id: str, me: dict[str, Any], now: in
         who = f"{(check.get('by') or {}).get('name')}, " + (
             "same person's agent" if agent else "same person as the author"
         )
-    words = f"{'Passed' if passed else 'Failed'}: checked by {who}"
+    words = f"{'Verified' if passed else 'Check failed'} by {who}"
     proved = "".join(f"<li>{e(c['text'])}</li>" for c in check.get("criteria") or [])
     gallery, downloads = _files(room_id, check.get("files") or [])
     return (
@@ -752,7 +749,7 @@ def _check_item(check: dict[str, Any], room_id: str, me: dict[str, Any], now: in
         f'<span class="w-meta">{_ago(check.get("at"), now)}</span>'
         f'<div class="w-prose">{prose(check.get("how"))}</div>'
         + (
-            f'<p class="w-meta">{"Criteria shown to hold" if passed else "Criteria not met"}:</p>'
+            f'<p class="w-meta">{"Goals reached" if passed else "Goals not reached"}:</p>'
             f'<ul class="w-prose">{proved}</ul>'
             if proved
             else ""
@@ -770,19 +767,16 @@ def _check_form(result: dict[str, Any], csrf: str, criteria: list[dict[str, Any]
         for c in criteria
     )
     if boxes:
-        boxes = f"<fieldset><legend>Which criteria did you try?</legend>{boxes}</fieldset>"
-    return _fold(
-        "check",
-        "Check this result",
+        boxes = f"<fieldset><legend>Which goals did you see working?</legend>{boxes}</fieldset>"
+    return (
         f'<form class="w-form w-box" method="post" '
         f'action="{e(_url(result["room"], "results", result["id"], "check"))}">{csrf}'
         f'<input type="hidden" name="version" value="{int(result["version"])}">'
-        '<div class="w-field"><label for="how">What did you look at?</label>'
+        '<div class="w-field"><label for="how">What did you try?</label>'
         '<textarea id="how" name="how" maxlength="2000" required></textarea></div>'
         f"{boxes}"
-        '<div class="w-actions"><button type="submit" name="verdict" value="pass">Pass</button>'
-        '<button type="submit" name="verdict" value="fail" class="w-ghost">Fail</button></div></form>',
-        "w-fold w-button",
+        '<div class="w-actions"><button type="submit" name="verdict" value="pass">Yes, verified</button>'
+        '<button type="submit" name="verdict" value="fail" class="w-ghost">No, something is wrong</button></div></form>'
     )
 
 
@@ -842,22 +836,21 @@ def render_result(
     if downloads:
         out.append(_part("files", "Files", downloads))
 
-    form = _check_form(result, csrf, criteria or []) if can_check is None and current else ""
-    if form and result.get("state") == "unchecked":
-        out.append(form)  # the one thing left to do here
-        form = ""
     items = "".join(_check_item(c, rid, me, now) for c in checks)
+    if items:
+        out.append(_part("how", "How it was verified", f'<ul class="w-list">{items}</ul>'))
     verified = (result.get("verified") or "").strip()
-    how = (
-        (f'<ul class="w-list">{items}</ul>' if items else '<p class="w-quiet">Nobody else has tried it yet.</p>')
-        + form
-        + '<h3 class="w-sub-h">What the author says</h3>'
-        + (f'<div class="w-prose">{prose(verified)}</div>' if verified else '<p class="w-quiet">Nothing.</p>')
-    )
+    claim = f'<div class="w-prose">{prose(verified)}</div>' if verified else '<p class="w-quiet">They did not say.</p>'
     folds = []
+    if result.get("state") == "unchecked":
+        out.append(_part("claim", "How the author tested it", claim))
+    else:
+        folds.append(_fold("claim", "How the author tested it", claim))
     if (result.get("why") or "").strip():
         folds.append(_fold("why", "Why", f'<div class="w-prose">{prose(result["why"])}</div>'))
-    folds.append(_fold("how", "How it was checked", how, is_open=result.get("state") == "failed"))
+    if can_check is None and current:
+        form = _check_form(result, csrf, criteria or [])
+        folds.append(_fold("verify", "Verify it yourself", form))
 
     details: list[str] = []
     links = "".join(
@@ -892,7 +885,7 @@ def render_result(
             name = f"<strong>{label}</strong>" if n == version else (
                 f'<a href="{e(_url(rid, "results", res_id))}?v={n}">{label}</a>'
             )
-            word = {"verified": "Checked", "failed": "Check failed"}.get(v.get("state"), "Not checked yet")
+            word = {"verified": "Verified", "failed": "Check failed"}.get(v.get("state"), "Not verified yet")
             note = f": {e(v['note'])}" if v.get("note") else ""
             rows.append(
                 f"<li>{name}{note}<br>{_state(v.get('state'), word)} "

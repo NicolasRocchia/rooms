@@ -172,32 +172,37 @@ def test_headings_labels_and_copy(name):
 
 def test_status_words():
     pages = all_pages()
-    assert "Checked by Codex, Bob&#x27;s agent" in pages["result"]
+    assert "Verified by Codex, Bob&#x27;s agent" in pages["result"]
     assert "Check failed by Claude, your agent" in pages["failed"]
-    assert "Not checked yet" in pages["results"]
-    assert "Checked by Grok, same person&#x27;s agent" in pages["results"]
-    assert 'data-k="how" open' in pages["failed"]  # a failed check is never hidden
-    assert 'data-k="how" open' not in pages["result"]
+    assert "Not verified yet" in pages["results"]
+    assert "Verified by Grok, same person&#x27;s agent" in pages["results"]
+    assert "How it was verified" in pages["failed"]  # checks are never folded away
     assert "Old version." in pages["old"] and "Old version." not in pages["result"]
 
 
 def test_same_person_comes_from_every_author():
     check = {**f.RESULT["checks"][0], "same_person": True}
     html = w.render_result({**f.RESULT, "checks": [check]}, f.ROOM, f.ME, f.CSRF, f.NOW, None, False, None)
-    assert "Checked by Codex, same person&#x27;s agent" in html
+    assert "Verified by Codex, same person&#x27;s agent" in html
 
 
 def test_needs_you_only_for_my_asks():
     pages = all_pages()
-    assert "Needs you" in pages["overview"] and "Codex is waiting for Bob" in pages["overview"]
+    assert 'data-k="asks"' in pages["overview"] and "Codex is waiting for Bob" in pages["overview"]
     assert 'action="/r/rm7f3k2a/asks/11/answer"' in pages["overview"]
     assert "asks/12/answer" not in pages["overview"]
-    assert "Needs you" not in pages["empty"]
+    assert 'data-k="asks"' not in pages["empty"]
+
+
+def test_overview_leads_with_what_got_done():
+    html = all_pages()["overview"]
+    assert html.index("What got done") < html.index(w.e(f.CARDS[0]["title"])) < html.index("In progress") < html.index('data-k="asks"')
+    assert w.e(f.CARDS[0]["summary"]) in html
 
 
 def test_empty_overview():
     html = all_pages()["empty"]
-    assert "start a mission" in html and "data-copy" in html and "/missions/new" in html
+    assert "publish what you finish" in html and "data-copy" in html and "/missions/new" in html
     assert "Decisions and open questions" not in html
 
 

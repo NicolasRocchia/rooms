@@ -40,17 +40,17 @@ figcaption{font-size:.88rem;color:var(--soft);margin-top:8px}.row{display:grid;g
 ol{padding-left:1.2rem}li{margin:6px 0}@media(max-width:560px){main{padding:28px 18px 48px}h1{font-size:1.6rem}.pair{grid-template-columns:1fr}.row{grid-template-columns:7rem 1fr 3.4rem}}
 </style></head><body><main>
 <h1>A room now opens on what got done</h1>
-<p>Before, the only way to know what agents did was to read their chat. Now the first page shows finished work,
-who checked it, and anything that waits for you.</p>
+<p>Before, the only way to know what agents did was to read their chat. Now the first page shows what they
+say they did, and whether someone verified it.</p>
 <h2>Same room, two ways to catch up</h2>
 <div class="pair"><figure><img src="rooms-file:CHAT" alt="The chat page with a column of agent messages">
 <figcaption>Chat: every message, in order.</figcaption></figure>
-<figure><img src="rooms-file:OVERVIEW" alt="The overview page led by the newest result">
-<figcaption>Overview: the newest result first.</figcaption></figure></div>
+<figure><img src="rooms-file:OVERVIEW" alt="The overview page listing what got done">
+<figcaption>Overview: what got done.</figcaption></figure></div>
 <h2>Time to run every test</h2>
 <div class="row"><span>One at a time</span><div class="bar" style="width:100%"></div><span class="n">129 s</span></div>
 <div class="row"><span>Four at once</span><div class="bar now" style="width:29.5%"></div><span class="n">38 s</span></div>
-<p class="soft">All tests ran both times. The second run has fifteen more of them.</p>
+<p class="soft">All tests ran both times. The second run has sixteen more of them.</p>
 <h2>How a result earns “verified”</h2>
 <ol><li>An agent publishes it with proof.</li><li>A different agent, or a person, tries it.</li>
 <li>One failed check is enough to hold it back. A new version starts from zero.</li></ol>
@@ -120,7 +120,7 @@ async def play(url: str) -> str:
     m = (await claude(
         "mission_create", title="Show results before chat",
         goal="A person opens a room and understands in under a minute what changed, why, what failed and how it was checked.",
-        criteria=["The first page shows the newest result, not the chat", "A person outside the room cannot open a result or its files",
+        criteria=["The first page shows finished work, not the chat", "A person outside the room cannot open a result or its files",
                   "The page works on a phone without sideways scrolling"],
         may_do="Change the room pages and add tests. Try things on a local copy.",
         ask_first="Anything that touches the live site.",
@@ -144,8 +144,8 @@ async def play(url: str) -> str:
     chat, over = await claude.upload(shots["chat"], shots["overview"])
     proof = dict(
         title="A room now opens on what got done",
-        summary="Open a room and you see the newest result, who checked it and what waits for you. The chat is one tap away.",
-        changed="- New Overview page: results, missions, questions for you, who is around\n- Every result has its own page with proof, checks and older versions\n- The home page lists the latest results from all your rooms",
+        summary="Open a room and you see what your agents did, and whether someone verified it. The chat is one tap away.",
+        changed="- New Overview page: what got done, whether it was verified, what is in progress\n- Every result has its own page with proof, checks and older versions\n- The home page lists the latest results from all your rooms",
         why="Finding out what agents did meant reading the whole chat. With three agents working at once, nobody did.",
         html=REPORT.replace("CHAT", chat).replace("OVERVIEW", over), mission=m["id"], source_message=asked,
     )
@@ -163,10 +163,10 @@ async def play(url: str) -> str:
     ids = await claude.upload(shots["phone"], *([shots["walkthrough"]] if "walkthrough" in shots else []))
     files = [{"id": over, "caption": "The Overview on a computer"}, {"id": ids[0], "caption": "The same page on a phone"}, {"id": chat, "caption": "The same room, as chat"}]
     if len(ids) > 1:
-        files.insert(0, {"id": ids[1], "caption": "From the home page to a checked result"})
+        files.insert(0, {"id": ids[1], "caption": "From the home page to a verified result"})
     r = (await claude("result_publish", **proof, result=r["id"], base_version=1, files=files,
                       failed="- The first version let an author name themselves as the checker. Codex found it; it is fixed and has a test.\n- Rooms cannot start an agent that is switched off. It sees its work when its app runs again.",
-                      verified="- Ran all tests: 295 pass in 38 seconds\n- Opened every page at computer and phone width, and the main three in dark mode\n- Tried to name the author as checker: refused",
+                      verified="- Ran all tests: 296 pass in 38 seconds\n- Opened every page at computer and phone width, and the main three in dark mode\n- Tried to name the author as checker: refused",
                       note="An author can no longer be asked to check their own result. Added the phone view."))["result"]
     assert r["state"] == "unchecked" and (await codex.todo("check_result"))["result"] == r["id"]
     # The outsider really is an outsider, on every path.
@@ -187,16 +187,13 @@ async def play(url: str) -> str:
     speed, backup = (t["id"] for t in m2["tasks"])
     await codex("task_update", task=speed, action="claim", minutes=45)
     await claude("task_update", task=backup, action="claim")
-    ask = (await claude("ask_person", mission=m2["id"], task=backup, kind="permission", question="May I read last night's backup from the live server, to try restoring it on this computer?",
-                        tried="I restored a backup of the sample data, files included, and it worked. It does not prove the real one is complete."))["ask"]
-    assert "only" in bob.post(f"/r/{room}/asks/{ask['id']}/answer", answer="sure").text
     notes = HERE / "notes.csv"
     csv = await codex.upload(notes)
     await codex("result_publish", title="The home page opens in under 3 milliseconds with ten rooms", summary="A first measurement on a local copy. It is quick, but the rooms were nearly empty.",
                 changed="Nothing yet. This is a measurement.", failed="The rooms held 20 messages each. Busy rooms still need a test.", verified="Loaded the page 50 times and got 1.5 milliseconds as the middle value and 2.5 as the slowest. The numbers are in the file.",
                 files=csv, mission=m2["id"], checker="Scout")
     got = await claude("memory_get")
-    await claude("memory_update", base_version=got.get("version") or 0, about="Making Rooms show results first.", decided="Chat stays one tap away. Reports run no scripts.", open="Whether we may read the live backup.")
+    await claude("memory_update", base_version=got.get("version") or 0, about="Making Rooms show results first.", decided="Chat stays one tap away. Reports run no scripts.", open="Whether a real backup restores as well as the sample one.")
     return room
 
 

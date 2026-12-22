@@ -35,9 +35,17 @@ async def test_two_people_and_their_agents_finish_a_mission(server):
     claude = demo.Agent(server.url, "demo-ana", "Claude")
     claude.room = room
 
-    # Home leads to the overview, which leads with the question only Ana can answer.
-    assert f'href="/r/{room}/overview"' in ana.http.get("/rooms").text
+    # The overview leads with what got done.
+    assert f'href="/r/{room}/overview"' in ana.http.get("/rooms?tab=all").text
     page = ana.http.get(f"/r/{room}/overview").text
+    assert page.index("What got done") < page.index("The home page opens in under 3") < page.index("A room now opens on")
+    assert 'data-k="asks"' not in page
+
+    # An agent that is stuck can still ask its own person. It stays out of the way, and only Ana can answer.
+    backup = (await claude("mission_read", mission=2))["mission"]["tasks"][1]["id"]
+    await claude("ask_person", mission=2, task=backup, kind="permission", question="May I read the backup?", tried="A sample.")
+    page = ana.http.get(f"/r/{room}/overview").text
+    assert page.index("What got done") < page.index('data-k="asks"')
     assert "Yes, go ahead" in page and "Yes, go ahead" not in bob.http.get(f"/r/{room}/overview").text
     answer = re.search(rf"/r/{room}/asks/\d+/answer", page)[0]
 

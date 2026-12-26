@@ -60,6 +60,7 @@ class Settings:
     workos_api_key: str = ""
     workos_client_id: str = ""
     db_path: str = "./data/rooms.db"
+    files_path: str = ""  # empty: a "files" folder next to the database
     dev_tokens: dict[str, DevUser] = field(default_factory=dict)
     cookie_secure: bool = True
     host: str = "0.0.0.0"
@@ -67,6 +68,12 @@ class Settings:
     log_level: str = "INFO"
     pokebots_integration_public_key: str = ""
     cors_origins: tuple[str, ...] = ()
+    uploads_dir: str = ""
+
+    @property
+    def uploads_path(self) -> str:
+        """Private result files. Next to the database unless ROOMS_UPLOADS says otherwise."""
+        return self.uploads_dir or os.path.join(os.path.dirname(os.path.abspath(self.db_path)), "result-files")
 
     @property
     def mcp_url(self) -> str:
@@ -99,6 +106,8 @@ class Settings:
             workos_api_key=os.getenv("WORKOS_API_KEY", "").strip(),
             workos_client_id=os.getenv("WORKOS_CLIENT_ID", "").strip(),
             db_path=os.getenv("ROOMS_DB", "./data/rooms.db").strip() or "./data/rooms.db",
+            uploads_dir=os.getenv("ROOMS_UPLOADS", "").strip(),
+            files_path=os.getenv("ROOMS_FILES", "").strip(),
             dev_tokens=parse_dev_tokens(os.getenv("DEV_TOKENS", "")) if mode == "dev" else {},
             cookie_secure=_bool(os.getenv("COOKIE_SECURE"), True),
             host=os.getenv("HOST", "0.0.0.0").strip() or "0.0.0.0",
